@@ -6,10 +6,7 @@ import { getFirestore } from "https://www.gstatic.com/firebasejs/12.6.0/firebase
 
 import { firebaseConfig } from "./firebase-config-prod.js";
 
-export const firebaseApp = initializeApp(
-  firebaseConfig,
-  "daraku-production-initial"
-);
+export const firebaseApp = initializeApp(firebaseConfig, "daraku-production-initial");
 
 export const auth = getAuth(firebaseApp);
 
