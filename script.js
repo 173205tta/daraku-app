@@ -749,3 +749,11 @@ if ('serviceWorker' in navigator) {
     }
   });
 }
+
+// Stage 11C: explicit bridge; no automatic remote writes.
+window.darakuCloudBridge = Object.freeze({
+  snapshot(){ return structuredClone(data); },
+  validate(backup){ return structuredClone(validateBackup(backup)); },
+  fresh(){ const key=dayKey(new Date()); return {settings:{wakeMinutes:DEFAULT_WAKE_MINUTES,goalMinutes:DEFAULT_GOAL_MINUTES},activities:structuredClone(DEFAULT_ACTIVITIES),days:[{key,openingBank:0,activity:"堕落",activityStart:Math.max(Date.now(),dateFromKey(key).getTime()+DEFAULT_WAKE_MINUTES*60000),wakeMinutes:DEFAULT_WAKE_MINUTES,goalMinutes:DEFAULT_GOAL_MINUTES,totals:emptyTotals(),manualWithdrawn:0,transactions:[],closed:false,segments:[],sleepSegments:[],sleepActive:null}]}; },
+  apply(backup){ const next=validateBackup(backup); const old=JSON.stringify(data); localStorage.setItem(KEY+"_before_cloud",old); localStorage.setItem(KEY,JSON.stringify(next)); data=structuredClone(next); showPage("home"); }
+});

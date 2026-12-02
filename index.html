@@ -13,6 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
+  <script type="module" src="sync-prod.js"></script>
 </head>
 <body>
   <aside id="update-notice" class="update-notice" role="status" aria-live="polite" hidden>
@@ -100,6 +101,18 @@
       </a>
 
       <div class="settings-heading"><h2 class="page-title">設定</h2></div>
+      <section class="card settings-form" id="cloud-panel">
+        <h3>クラウド同期（第11段階C）</h3>
+        <p class="hint">本番 daraku-app / 手動同期。自動上書きは行いません。</p>
+        <form id="cloud-login"><label>メール<input id="cloud-email" type="email" autocomplete="username" required></label><label>パスワード<input id="cloud-password" type="password" autocomplete="current-password" required></label><button class="save-settings">ログイン</button></form>
+        <p id="cloud-status" role="status">接続準備中（オフラインでも端末の記録は利用できます）</p>
+        <button type="button" id="cloud-refresh" disabled>サーバー確認</button>
+        <button type="button" id="cloud-init" disabled>新規スタート（初回のみ）</button>
+        <button type="button" id="cloud-pull" disabled>クラウド記録を端末に適用</button>
+        <button type="button" id="cloud-push" disabled>端末記録をクラウドへ保存</button>
+        <button type="button" id="cloud-logout" disabled>ログアウト</button>
+        <p class="hint" id="cloud-result" role="status"></p>
+      </section>
       <form id="settings-form" class="card settings-form">
         <label for="wake-time">毎日の起床予定時刻</label>
         <div class="wake-time-wrap"><input id="wake-time" type="time" required></div>
