@@ -81,35 +81,16 @@
     </section>
     <section id="history-page" class="page"><h2 class="page-title">活動記録の修正</h2><p class="hint">日付・時間帯・変更後の項目を選ぶだけで修正できます。旧版の集計のみの記録は編集できません。</p><button type="button" id="history-graphs" class="graph-link">📊 記録グラフを見る</button><div id="history-list"></div></section>
     <section id="settings-page" class="page">
-      <a href="./stage10a_lab.html" style="display:block;padding:16px;margin:16px 0;background:#334155;color:white;border-radius:10px;text-align:center;">第10段階Aを開く</a>
-      <a href="./stage10d_iphone_preflight.html"
-      style="display:block;padding:16px;margin:16px 0;background:#334155;color:white;border-radius:10px;text-align:center;">
-      第10段階Dを開く
-      </a>
-
-      <a href="./stage10f_iphone_update.html"
-      style="display:block;padding:16px;margin:16px 0;background:#334155;color:white;border-radius:10px;text-align:center;">
-      第10段階Fを開く
-      </a>
-
-      <a href="./stage11a_sync_test.html">
-      第11段階A：端末間同期テスト
-      </a>
-
-      <a href="./stage11b_sync_test.html">
-      第11段階B：アプリ構造同期テスト
-      </a>
-
       <div class="settings-heading"><h2 class="page-title">設定</h2></div>
       <section class="card settings-form" id="cloud-panel">
-        <h3>クラウド同期（第11段階C）</h3>
-        <p class="hint">本番 daraku-app / 手動同期。自動上書きは行いません。</p>
+        <h3>クラウド同期</h3>
+        <p class="hint">操作端末だけが記録を変更できます。変更は自動保存されます。</p>
         <form id="cloud-login"><label>メール<input id="cloud-email" type="email" autocomplete="username" required></label><label>パスワード<input id="cloud-password" type="password" autocomplete="current-password" required></label><button class="save-settings">ログイン</button></form>
-        <p id="cloud-status" role="status">接続準備中（オフラインでも端末の記録は利用できます）</p>
-        <button type="button" id="cloud-refresh" disabled>サーバー確認</button>
-        <button type="button" id="cloud-init" disabled>新規スタート（初回のみ）</button>
-        <button type="button" id="cloud-pull" disabled>クラウド記録を端末に適用</button>
-        <button type="button" id="cloud-push" disabled>端末記録をクラウドへ保存</button>
+        <p id="cloud-status" role="status">接続準備中・操作ロック</p>
+        <button type="button" id="cloud-refresh" disabled>今すぐ同期</button>
+        <button type="button" id="cloud-init" disabled>この端末で操作する</button>
+        <button type="button" id="cloud-pull" disabled>競合解消：クラウドを採用</button>
+        <button type="button" id="cloud-push" disabled>未同期記録をJSON保存</button>
         <button type="button" id="cloud-logout" disabled>ログアウト</button>
         <p class="hint" id="cloud-result" role="status"></p>
       </section>

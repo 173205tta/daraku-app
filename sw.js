@@ -1,5 +1,5 @@
 // Ver.2.2: install updates in the background, activate only after user approval.
-const CACHE = 'daraku-shell-v3-stage11c';
+const CACHE = 'daraku-shell-v3-stage12';
 const CORE = ['./', './index.html', './style.css', './script.js', './sync-prod.js', './firebase-prod.js', './firebase-config-prod.js'];
 const OPTIONAL = ['./manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', event => {
@@ -21,11 +21,13 @@ self.addEventListener('activate', event => {
   })());
 });
 self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
+  const url=new URL(event.request.url);
+  const sdk=url.origin==='https://www.gstatic.com' && url.pathname.startsWith('/firebasejs/12.6.0/');
+  if (event.request.method !== 'GET' || (!sdk && url.origin !== self.location.origin)) return;
   event.respondWith((async () => {
     try {
       const response = await fetch(event.request);
-      if (response.ok && response.type === 'basic') {
+      if (response.ok && (response.type === 'basic' || (sdk && response.type === 'cors'))) {
         const copy = response.clone();
         event.waitUntil(caches.open(CACHE).then(cache => cache.put(event.request, copy)));
       }

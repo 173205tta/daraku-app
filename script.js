@@ -70,7 +70,11 @@ for (const d of data.days) {
   if (!Array.isArray(d.sleepSegments)) d.sleepSegments=[];
   if (!d.sleepActive || typeof d.sleepActive!=="object") d.sleepActive=null;
 }
-function save(){ localStorage.setItem(KEY,JSON.stringify(data)); }
+function save(){ localStorage.setItem(KEY,JSON.stringify(data)); window.dispatchEvent(new Event("daraku-local-save")); }
+window.darakuCanEdit = false;
+function canEdit(){return window.darakuCanEdit === true;}
+document.addEventListener("click",e=>{if(!canEdit() && e.target.closest("#activities-list button, [data-minutes], #activity-editor button, #restore-backup")){e.preventDefault();e.stopImmediatePropagation();alert("設定からこの端末を操作端末にしてください。");}},true);
+document.addEventListener("submit",e=>{if(!canEdit() && e.target.closest("#settings-form, #withdraw-form, #history-list, #activity-editor, #add-activity-form")){e.preventDefault();e.stopImmediatePropagation();alert("操作端末でのみ変更できます。");}},true);
 function activeDay(){ return data.days[data.days.length-1]; }
 // 旧版の累積記録は保持し、今回以降の活動は時刻付き区間として記録する。
 function sleepBonus(day,atMs=Infinity) {
@@ -134,6 +138,7 @@ function recalculateFrom(index){
   }
 }
 function synchronize(now=new Date()) {
+  if(!canEdit())return;
   const key=dayKey(now);
   let day=activeDay();
   if(key<day.key) return; // 端末の日付を過去へ変更した場合はデータを壊さない
@@ -677,6 +682,7 @@ $("restore-backup").addEventListener("click", async () => {
     backupMessage(`復元できません：${error.message || "ファイルを確認してください。"}`);
     return;
   }
+  if(!canEdit())return;
   const days=restored.days.length;
   if (!confirm(`バックアップ（${days}日分）から復元しますか？\n現在の活動記録・銀行残高・設定は上書きされます。\nまだバックアップしていない場合はキャンセルしてください。`)) return;
   try {
@@ -685,6 +691,7 @@ $("restore-backup").addEventListener("click", async () => {
     data=restored;
     for(const d of data.days){d.segments??=[];d.sleepSegments??=[];d.sleepActive??=null;}
     synchronize();
+    save();
     $("import-backup").value="";
     showPage("home");
     alert("復元が完了しました。活動記録・銀行残高・設定を読み込みました。");
@@ -755,5 +762,5 @@ window.darakuCloudBridge = Object.freeze({
   snapshot(){ return structuredClone(data); },
   validate(backup){ return structuredClone(validateBackup(backup)); },
   fresh(){ const key=dayKey(new Date()); return {settings:{wakeMinutes:DEFAULT_WAKE_MINUTES,goalMinutes:DEFAULT_GOAL_MINUTES},activities:structuredClone(DEFAULT_ACTIVITIES),days:[{key,openingBank:0,activity:"堕落",activityStart:Math.max(Date.now(),dateFromKey(key).getTime()+DEFAULT_WAKE_MINUTES*60000),wakeMinutes:DEFAULT_WAKE_MINUTES,goalMinutes:DEFAULT_GOAL_MINUTES,totals:emptyTotals(),manualWithdrawn:0,transactions:[],closed:false,segments:[],sleepSegments:[],sleepActive:null}]}; },
-  apply(backup){ const next=validateBackup(backup); const old=JSON.stringify(data); localStorage.setItem(KEY+"_before_cloud",old); localStorage.setItem(KEY,JSON.stringify(next)); data=structuredClone(next); showPage("home"); }
+  apply(backup){ const next=validateBackup(backup); const old=JSON.stringify(data); localStorage.setItem(KEY+"_before_cloud",old); localStorage.setItem(KEY,JSON.stringify(next)); data=structuredClone(next); if($("history-page").classList.contains("active"))renderHistory(); if($("settings-page").classList.contains("active")){const w=data.settings.wakeMinutes; $("wake-time").value=`${String(Math.floor(w/60)).padStart(2,"0")}:${String(w%60).padStart(2,"0")}`; $("goal-hours").value=Math.floor(data.settings.goalMinutes/60); $("goal-minutes").value=data.settings.goalMinutes%60; renderActivityEditor();} render(); }
 });
