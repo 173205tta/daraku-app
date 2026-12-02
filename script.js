@@ -246,10 +246,23 @@ function localDateTime(ms){
   const d=new Date(ms),pad=n=>String(n).padStart(2,"0");
   return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+// 現在計測中の区間も、確定済み履歴と同様に編集対象にする。
+function historyLiveSegment(day,sleep,now){
+  if(day.closed || day!==activeDay() || day.key!==dayKey(new Date(now)))return null;
+  const wake=wakeMs(day.key);
+  if(sleep){
+    if(!day.sleepActive)return null;
+    const start=day.sleepActive.start,end=Math.min(now,wake);
+    return end>start?{id:day.sleepActive.id,start,end}:null;
+  }
+  const start=Math.max(day.activityStart,wake),end=Math.min(now,midnightMs(day.key));
+  return end>start?{id:day.activity,start,end}:null;
+}
 function renderHistory(){
+  synchronize();
   const root=$("history-list");root.replaceChildren();
   const days=data.days.slice(-30).reverse();
-  const editable=days.filter(d=>(d.segments?.length||0)+(d.sleepSegments?.length||0)>0);
+  const editable=days.filter(d=>(d.segments?.length||0)+(d.sleepSegments?.length||0)>0 || historyLiveSegment(d,false,Date.now()) || historyLiveSegment(d,true,Date.now()));
   const editor=document.createElement("form");editor.className="card compact-history-editor";
   editor.innerHTML=`<h3>✏️ 記録を修正</h3><label>日付<select id="edit-date" required></select></label><div class="compact-time-row"><label>開始時間<span class="compact-time-input"><input id="edit-start" type="time" step="60" required></span></label><label>終了時間<span class="compact-time-input"><input id="edit-end" type="time" step="60" required></span></label></div><label>変更後の項目<select id="edit-activity" required></select></label><button type="submit">この時間帯を修正</button><p id="edit-feedback" class="hint" role="status"></p>`;
   root.appendChild(editor);
@@ -258,8 +271,12 @@ function renderHistory(){
   for(const day of editable){const o=document.createElement("option");o.value=day.key;o.textContent=day.key;dateSelect.appendChild(o);}
   function updateEditor(){
     const day=data.days.find(d=>d.key===dateSelect.value);if(!day)return;
-    const sessions=[...(day.segments||[]),...(day.sleepSegments||[])].sort((x,y)=>x.start-y.start);
-    if(sessions.length){start.value=timeString(sessions[0].start);end.value=timeString(sessions[0].end);}
+    const now=Date.now();
+    const sessions=[...(day.segments||[]),...(day.sleepSegments||[]),historyLiveSegment(day,false,now),historyLiveSegment(day,true,now)].filter(Boolean).sort((x,y)=>x.start-y.start);
+    if(sessions.length){
+      start.value=timeString(sessions[0].start);
+      end.value=timeString(day.key===dayKey(new Date(now))?now:Math.min(midnightMs(day.key)-1,Math.max(...sessions.map(s=>s.end))));
+    }
     activity.replaceChildren();
     data.activities.forEach(a=>{const o=document.createElement("option");o.value=a.id;o.textContent=`${a.icon} ${a.name}`;activity.appendChild(o);});
     activity.value=sessions[0]?.id||"堕落";
@@ -269,6 +286,8 @@ function renderHistory(){
   if(editable.length)updateEditor();else{editor.querySelector("button").disabled=true;feedback.textContent="編集できる時刻付き記録がまだありません。";}
   editor.addEventListener("submit",e=>{
     e.preventDefault();
+    if(!canEdit())return;
+    synchronize();
     const day=data.days.find(d=>d.key===dateSelect.value);if(!day)return;
     const parseTime=v=>{const [h,m]=v.split(":").map(Number);return dateFromKey(day.key).getTime()+(h*60+m)*60000;};
     const from=parseTime(start.value),to=parseTime(end.value);
@@ -278,7 +297,10 @@ function renderHistory(){
     if(to>Math.min(Date.now(),midnightMs(day.key))){feedback.textContent="未来の時間は修正できません。";return;}
     if(sleep&&activity.value==="堕落"){feedback.textContent="睡眠モード中は非堕落活動のみ選択できます。";return;}
     const key=sleep?"sleepSegments":"segments";
-    const segments=day[key]||[];
+    const segments=[...(day[key]||[])];
+    const live=historyLiveSegment(day,sleep,Date.now());
+    const splitLive=live && to>live.start && from<live.end;
+    if(splitLive)segments.push({...live,end:Math.min(to,live.end)});
     // 編集する時間帯がすべて既存の時刻付き記録で覆われていることを確認する。
     let cursor=from;
     for(const seg of [...segments].sort((a,b)=>a.start-b.start)){
@@ -299,6 +321,8 @@ function renderHistory(){
     const merged=[];
     for(const seg of result){const last=merged[merged.length-1];if(last&&last.id===seg.id&&last.end===seg.start)last.end=seg.end;else merged.push({...seg});}
     day[key]=merged;
+    // 編集が成功した場合だけ計測開始点を移動し、残りの活動は継続する。
+    if(splitLive){if(sleep)day.sleepActive.start=to;else day.activityStart=to;}
     recalculateFrom(data.days.indexOf(day));save();renderHistory();render();
     const status=$("edit-feedback");if(status)status.textContent="記録を修正しました。集計・銀行残高も更新しました。";
   });

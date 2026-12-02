@@ -14,6 +14,8 @@
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
   <script type="module" src="sync-prod.js"></script>
+  <script type="module" src="friends.js"></script>
+  <link rel="stylesheet" href="friends.css">
 </head>
 <body>
   <aside id="update-notice" class="update-notice" role="status" aria-live="polite" hidden>
@@ -83,17 +85,19 @@
     <section id="settings-page" class="page">
       <div class="settings-heading"><h2 class="page-title">設定</h2></div>
       <section class="card settings-form" id="cloud-panel">
-        <h3>クラウド同期</h3>
+        <h3>アカウント・端末同期</h3>
         <p class="hint">操作端末だけが記録を変更できます。変更は自動保存されます。</p>
-        <form id="cloud-login"><label>メール<input id="cloud-email" type="email" autocomplete="username" required></label><label>パスワード<input id="cloud-password" type="password" autocomplete="current-password" required></label><button class="save-settings">ログイン</button></form>
+        <form id="cloud-login"><label>メール<input id="cloud-email" type="email" autocomplete="username" required></label><label>パスワード<input id="cloud-password" type="password" autocomplete="current-password" required></label><button class="save-settings">ログイン</button><button type="button" id="cloud-register">新規登録</button></form>
         <p id="cloud-status" role="status">接続準備中・操作ロック</p>
         <button type="button" id="cloud-refresh" disabled>今すぐ同期</button>
         <button type="button" id="cloud-init" disabled>この端末で操作する</button>
         <button type="button" id="cloud-pull" disabled>競合解消：クラウドを採用</button>
         <button type="button" id="cloud-push" disabled>未同期記録をJSON保存</button>
         <button type="button" id="cloud-logout" disabled>ログアウト</button>
+        <button type="button" id="cloud-delete" disabled style="color:#ef4444;border:1px solid #ef4444;background:transparent">アカウントを削除する</button>
         <p class="hint" id="cloud-result" role="status"></p>
       </section>
+      <section class="card settings-form" id="friend-profile"><h3>プロフィール</h3><p id="friend-id">ログインしてください</p><form id="friend-profile-form"><label>表示名<input id="friend-name" maxlength="24" required></label><label><input type="checkbox" id="friend-public" checked> 活動状況を公開する</label><button class="save-settings">プロフィールを保存</button></form></section>
       <form id="settings-form" class="card settings-form">
         <label for="wake-time">毎日の起床予定時刻</label>
         <div class="wake-time-wrap"><input id="wake-time" type="time" required></div>
@@ -131,7 +135,8 @@
       </section>
       <p class="hint settings-note">今日の計測が始まっている場合は、記録を壊さないよう変更を翌日から適用します。</p>
     </section>
-    <nav class="bottom-nav" aria-label="画面切り替え"><button class="nav-item active" data-page="home" type="button"><span class="nav-icon">⌂</span><span>ホーム</span></button><button class="nav-item" data-page="bank" type="button"><span class="nav-icon">▤</span><span>銀行</span></button><button class="nav-item" data-page="history" type="button"><span class="nav-icon">▥</span><span>履歴</span></button></nav>
+    <section id="friends-page" class="page"><h2 class="page-title">フレンド <span id="friend-badge"></span></h2><p id="friend-status" role="status" class="hint"></p><div class="friend-tabs"><button data-fview="ranking">ランキング</button><button data-fview="list">一覧</button><button data-fview="requests">申請</button><button data-fview="news">お知らせ</button></div><section id="f-ranking"><div class="friend-tabs"><button data-period="today">今日</button><button data-period="week">週間</button><button data-period="month">月間</button></div><div id="friend-ranking"></div></section><section id="f-list" hidden><div id="friend-list"></div></section><section id="f-requests" hidden><form id="friend-search" class="card settings-form"><label>フレンドID<input id="friend-query" required maxlength="32"></label><button class="save-settings">検索</button></form><div id="friend-found"></div><div id="friend-requests"></div></section><section id="f-news" hidden><div id="friend-news"></div></section></section>
+    <nav class="bottom-nav" aria-label="画面切り替え"><button class="nav-item active" data-page="home" type="button"><span class="nav-icon">⌂</span><span>ホーム</span></button><button class="nav-item" data-page="bank" type="button"><span class="nav-icon">▤</span><span>銀行</span></button><button class="nav-item" data-page="history" type="button"><span class="nav-icon">▥</span><span>履歴</span></button><button class="nav-item" data-page="friends" type="button"><span class="nav-icon">♟</span><span>フレンド</span></button></nav>
   </main>
 </body>
 </html>

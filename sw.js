@@ -1,6 +1,6 @@
 // Ver.2.2: install updates in the background, activate only after user approval.
-const CACHE = 'daraku-shell-v3-stage12';
-const CORE = ['./', './index.html', './style.css', './script.js', './sync-prod.js', './firebase-prod.js', './firebase-config-prod.js'];
+const CACHE = 'daraku-shell-v3-ranking-5-medals';
+const CORE = ['./', './index.html', './style.css', './script.js', './sync-prod.js', './friends.js', './friends.css', './firebase-prod.js', './firebase-config-prod.js'];
 const OPTIONAL = ['./manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', event => {
   event.waitUntil((async () => {

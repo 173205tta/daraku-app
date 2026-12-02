@@ -1,0 +1,13 @@
+.bottom-nav{grid-template-columns:repeat(4,minmax(0,1fr))!important}.friend-tabs{display:flex;gap:6px;margin:12px 0}.friend-tabs button,.friend-action{flex:1;background:#26354b;color:#fff;border:1px solid #475569;border-radius:8px;padding:9px;font-size:12px}.friend-row{margin:8px 0;padding:12px;overflow-wrap:anywhere}.friend-row p{margin:5px 0}.friend-self{border:1px solid #34d399}.friend-tabs button[aria-pressed=true]{background:#0f766e}#friend-profile input[type=checkbox]{width:auto}#friends-page [hidden],#cloud-panel [hidden]{display:none!important}
+
+#cloud-login,#friend-profile-form{display:flex;flex-direction:column;gap:12px;min-width:0}
+#cloud-login label,#friend-profile-form label{display:flex;flex-direction:column;gap:6px;min-width:0}
+#cloud-login input,#friend-name{width:100%;box-sizing:border-box}
+#friend-profile-form label:has(#friend-public){flex-direction:row;align-items:center;gap:8px;overflow-wrap:anywhere}
+#friend-public{flex:none;margin:0;accent-color:#10b981}
+#cloud-panel button:not(.save-settings){background:#26354b;color:#fff;border:1px solid #475569;border-radius:10px;padding:12px;font-size:14px;font-weight:600;width:100%}
+#cloud-panel button:disabled{opacity:.45;cursor:not-allowed}
+#cloud-panel #cloud-register{background:#0f766e}
+
+/* Ranking presentation */
+.rank-summary,.rank-card{background:#1d2939;border:1px solid #334155;border-radius:14px;padding:14px;margin:10px 0;box-sizing:border-box;min-width:0}.rank-summary{display:grid;gap:6px;background:linear-gradient(135deg,#163b36,#1d2939);border-color:#28645a}.rank-summary span,.rank-summary small{color:#a7c5c0;font-size:13px}.rank-summary strong{color:#6ee7b7;font-size:22px}.rank-card{--rank-color:#94a3b8}.rank-1{--rank-color:#eab308;border-color:#78612d}.rank-2{--rank-color:#cbd5e1}.rank-3{--rank-color:#d99a68}.rank-self{border-color:#34d399;background:#17332f}.rank-line{display:flex;align-items:center;gap:12px}.rank-medal{display:grid;place-items:center;flex:0 0 38px;height:38px;border-radius:12px;background:#111827;color:var(--rank-color);font-size:23px;font-weight:700}.rank-info{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}.rank-info strong{color:var(--rank-color);font-size:15px}.rank-info span{color:#f1f5f9;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}.rank-track{height:5px;background:#334155;border-radius:99px;overflow:hidden;margin-top:12px}.rank-track div{height:100%;background:var(--rank-color);border-radius:99px}.rank-self .rank-track div{background:#34d399}.friend-tabs button[aria-pressed=true]{background:#115e59;border-color:#34d399;color:#a7f3d0}.friend-tabs button{min-width:0;white-space:nowrap;padding-inline:4px}
