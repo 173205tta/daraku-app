@@ -210,6 +210,26 @@ button {
   font-size:25px;
 }
 
+.bottom-nav .nav-icon {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:25px;
+  height:25px;
+  line-height:1;
+}
+
+.bottom-nav .nav-icon svg {
+  display:block;
+  width:25px;
+  height:25px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.7;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+
 .nav-item.active {
   color:#34d399;
 }
