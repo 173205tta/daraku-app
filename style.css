@@ -545,3 +545,11 @@ button {
 .update-notice__actions button { flex: 1; min-width: 0; border: 0; border-radius: 9px; padding: 11px 8px; font: inherit; font-size: 13px; cursor: pointer; }
 #update-now { background: #10b981; color: #052e25; font-weight: 700; }
 #update-later { background: #334155; color: #fff; }
+
+/* 新規アカウント初期設定 */
+#onboarding{box-sizing:border-box;width:min(92vw,440px);max-height:90dvh;overflow:auto;margin:auto;padding:24px;border:1px solid #334155;border-radius:18px;background:#101827;color:#f1f5f9}
+#onboarding::backdrop{background:rgba(0,0,0,.85)}
+#onboarding h2,#onboarding h3{margin:0}
+#onboarding .ob-summary{background:#1e293b;padding:14px;border-radius:12px;text-align:center}
+#onboarding .ob-summary strong{display:block;color:#34d399;font-size:1.6rem;margin-top:5px}
+#ob-error{color:#f87171;margin:0}

@@ -22,6 +22,37 @@ function adopt(d){gate(false);bridge().apply(d.backup);remember(d);conflict=fals
 function matches(d,b){return d.revision===b.revision&&canon(d.backup.data)===b.hash&&(d.backup.operationDevice||null)===b.owner;}
 function fail(t){conflict=true;gate(false);status('競合：操作停止');result(t+'。未同期記録をJSON保存してから解消してください。');}
 function schedule(){clearTimeout(timer);timer=setTimeout(()=>sync(),300);}
+// 初期記録がないアカウントだけ、クラウド作成前に設定を入力する。
+function onboarding(){
+ const dialog=$('onboarding'),form=$('onboarding-form');
+ return new Promise(resolve=>{
+  const duration=n=>`${Math.floor(n/60)}時間${n%60}分`;
+  const readForm=()=>{
+   const now=new Date(),end=new Date(now);end.setHours(24,0,0,0);
+   const [h,m]=$('ob-wake').value.split(':').map(Number),wakeMinutes=h*60+m;
+   const goalMinutes=Number($('ob-gh').value)*60+Number($('ob-gm').value);
+   const firstBudgetMinutes=Number($('ob-fh').value)*60+Number($('ob-fm').value);
+   const wake=new Date(now);wake.setHours(h,m,0,0);
+   const limit=Math.max(0,Math.floor((+end-Math.max(+now,+wake))/60000));
+   $('ob-normal').textContent=Number.isFinite(wakeMinutes)&&goalMinutes<=1440-wakeMinutes?duration(1440-wakeMinutes-goalMinutes):'設定を確認';
+   $('ob-clock').textContent=`現在 ${now.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})} ／ 0:00まで約${duration(Math.floor((end-now)/60000))}`;
+   $('ob-limit').textContent=`設定上限：${duration(limit)}`+(+now<+wake?'（起床までは通常の睡眠モード）':'');
+   return {wakeMinutes,goalMinutes,firstBudgetMinutes,limit};
+  };
+  const update=()=>readForm();
+  const cancel=e=>e.preventDefault();
+  const clock=setInterval(update,1000);
+  form.addEventListener('input',update);dialog.addEventListener('cancel',cancel);
+  form.onsubmit=e=>{
+   e.preventDefault();if(!form.reportValidity())return;
+   const c=readForm();
+   if(!Number.isInteger(c.wakeMinutes)||c.goalMinutes>1440-c.wakeMinutes){$('ob-error').textContent='非堕落目標は起床から0:00までの時間以内にしてください。';return;}
+   if(c.firstBudgetMinutes>c.limit){$('ob-error').textContent='今日の堕落時間を設定上限以内にしてください。';return;}
+   clearInterval(clock);form.removeEventListener('input',update);dialog.removeEventListener('cancel',cancel);form.onsubmit=null;dialog.close();resolve(c);
+  };
+  $('ob-error').textContent='';update();dialog.showModal();
+ });
+}
 async function sync(mode='normal'){
  if(!user||busy||deleting||!bridge())return;busy=true;ui();const e=epoch,r=ref(),uid=user.uid;const current=()=>{if(e!==epoch||user?.uid!==uid)throw Error('認証変更');};
  try{
@@ -29,7 +60,8 @@ async function sync(mode='normal'){
   if(!remote.exists()){
    if(base||conflict){fail('クラウド初期記録がありません');return;}
    gate(false);
-   const backup=pack(bridge().fresh(),device);bridge().validate(backup);
+   const config=await onboarding();current();
+   const backup=pack(bridge().fresh(config),device);bridge().validate(backup);
    await runTransaction(db,async tx=>{const existing=await tx.get(r);current();if(!existing.exists())tx.set(r,{ownerUid:uid,format:'daraku-sync-v1',revision:1,backup,createdAt:new Date().toISOString()});});
    current();const initial=read(await getDocFromServer(r));current();adopt(initial);ready=true;status((window.darakuCanEdit?'操作端末':'閲覧端末')+' / 同期済み');result('初期記録を確認しました');return;
   }

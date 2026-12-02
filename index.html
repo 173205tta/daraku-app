@@ -22,6 +22,23 @@
     <div class="update-notice__text"><strong>アップデートがあります</strong><span>新しいバージョンを利用できます。</span></div>
     <div class="update-notice__actions"><button type="button" id="update-now">今すぐ更新</button><button type="button" id="update-later">あとで</button></div>
   </aside>
+  <dialog id="onboarding" aria-labelledby="onboarding-title">
+    <form id="onboarding-form" class="settings-form">
+      <h2 id="onboarding-title">初期設定</h2>
+      <p class="hint">あなたの生活スタイルを設定しましょう。</p>
+      <label>毎日の起床予定時刻<input id="ob-wake" type="time" value="09:00" required></label>
+      <label>1日の非堕落目標時間</label>
+      <div class="goal-inputs"><input id="ob-gh" type="number" min="0" max="23" value="8" required><span>時間</span><input id="ob-gm" type="number" min="0" max="59" value="0" required><span>分</span></div>
+      <div class="ob-summary">通常の堕落可能時間<strong id="ob-normal"></strong></div>
+      <h3>今日だけの特別設定</h3>
+      <p id="ob-clock" class="hint"></p>
+      <label>今日の残り時間のうち、何時間を堕落時間にしますか？</label>
+      <div class="goal-inputs"><input id="ob-fh" type="number" min="0" max="23" value="0" required><span>時間</span><input id="ob-fm" type="number" min="0" max="59" value="0" required><span>分</span></div>
+      <p id="ob-limit" class="hint"></p>
+      <p id="ob-error" role="alert"></p>
+      <button class="save-settings" type="submit">設定を完了して始める</button>
+    </form>
+  </dialog>
   <main class="app">
     <header class="header"><h1>堕落カウントダウン</h1><button id="settings" type="button" aria-label="設定">⚙</button></header>
     <section id="home-page" class="page active">

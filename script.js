@@ -26,7 +26,7 @@ function dateFromKey(key) { const [y,m,d] = key.split("-").map(Number); return n
 function nextDay(key) { const d=dateFromKey(key); d.setDate(d.getDate()+1); return dayKey(d); }
 function wakeMs(key) { const d=dateFromKey(key); const day=data?.days?.find(x=>x.key===key); const minutes=day?.wakeMinutes ?? data?.settings?.wakeMinutes ?? DEFAULT_WAKE_MINUTES; d.setHours(0,minutes,0,0); return d.getTime(); }
 function midnightMs(key) { return dateFromKey(nextDay(key)).getTime(); }
-function basicBudget(key) { return Math.max(0, midnightMs(key)-wakeMs(key)-(data?.days?.find(x=>x.key===key)?.goalMinutes ?? data?.settings?.goalMinutes ?? DEFAULT_GOAL_MINUTES)*60000); }
+function basicBudget(key) { const first=data?.days?.find(x=>x.key===key)?.firstBudgetMinutes; if(Number.isInteger(first))return first*60000; return Math.max(0, midnightMs(key)-wakeMs(key)-(data?.days?.find(x=>x.key===key)?.goalMinutes ?? data?.settings?.goalMinutes ?? DEFAULT_GOAL_MINUTES)*60000); }
 function emptyTotals() { return Object.fromEntries(DEFAULT_ACTIVITIES.map(a=>[a.id,0])); }
 function newDay(key,openingBank) {
   return {key,openingBank,activity:"堕落",activityStart:dateFromKey(key).getTime() + (data?.settings?.wakeMinutes ?? DEFAULT_WAKE_MINUTES)*60000,wakeMinutes:data?.settings?.wakeMinutes ?? DEFAULT_WAKE_MINUTES,goalMinutes:data?.settings?.goalMinutes ?? DEFAULT_GOAL_MINUTES,totals:Object.fromEntries((data?.activities??DEFAULT_ACTIVITIES).map(a=>[a.id,0])),manualWithdrawn:0,transactions:[],closed:false,segments:[],sleepSegments:[],sleepActive:null};
@@ -445,7 +445,7 @@ $("settings-form").addEventListener("submit",event=>{
   const newWake=dateFromKey(day.key).getTime()+wake*60000;
   // 当日既に活動が始まっている場合、開始時刻の修正は活動ログなしでは安全に再計算できない。
   // そのため翌日から適用し、今日の計測と銀行精算を保護する。
-  const started=now>=oldWake || Object.values(day.totals).some(v=>v>0) || day.manualWithdrawn>0;
+  const started=Number.isInteger(day.firstBudgetMinutes) || now>=oldWake || Object.values(day.totals).some(v=>v>0) || day.manualWithdrawn>0;
   data.settings={wakeMinutes:wake,goalMinutes:goal};
   if (!started && !day.closed) {
     day.wakeMinutes=wake;
@@ -683,6 +683,7 @@ function validateBackup(backup) {
   let previous="";
   for (const day of restored.days) {
     if (!validDay(day) || day.key<=previous || !Number.isInteger(day.wakeMinutes) || day.wakeMinutes<0 || day.wakeMinutes>=1440 || !Number.isInteger(day.goalMinutes) || day.goalMinutes<0 || day.goalMinutes>1440-day.wakeMinutes || typeof day.closed!=="boolean" || !ids.has(day.activity) || day.activityStart<0 || day.manualWithdrawn<0 || !Object.prototype.hasOwnProperty.call(day.totals,"堕落")) throw Error("日別記録が正しくありません。");
+    if (day.firstBudgetMinutes!==undefined && (!Number.isInteger(day.firstBudgetMinutes)||day.firstBudgetMinutes<0||day.firstBudgetMinutes>1440-day.wakeMinutes)) throw Error("初日の予算が正しくありません。");
     const date=dateFromKey(day.key);
     if (!Number.isFinite(date.getTime()) || dayKey(date)!==day.key || day.key>dayKey(new Date())) throw Error("日付データが正しくありません。");
     for (const [id,value] of Object.entries(day.totals)) if (!ids.has(id) || !Number.isFinite(value) || value<0) throw Error("活動時間が正しくありません。");
@@ -785,6 +786,6 @@ if ('serviceWorker' in navigator) {
 window.darakuCloudBridge = Object.freeze({
   snapshot(){ return structuredClone(data); },
   validate(backup){ return structuredClone(validateBackup(backup)); },
-  fresh(){ const key=dayKey(new Date()); return {settings:{wakeMinutes:DEFAULT_WAKE_MINUTES,goalMinutes:DEFAULT_GOAL_MINUTES},activities:structuredClone(DEFAULT_ACTIVITIES),days:[{key,openingBank:0,activity:"堕落",activityStart:Math.max(Date.now(),dateFromKey(key).getTime()+DEFAULT_WAKE_MINUTES*60000),wakeMinutes:DEFAULT_WAKE_MINUTES,goalMinutes:DEFAULT_GOAL_MINUTES,totals:emptyTotals(),manualWithdrawn:0,transactions:[],closed:false,segments:[],sleepSegments:[],sleepActive:null}]}; },
+  fresh(config){ const now=Date.now(),key=dayKey(new Date(now)); const {wakeMinutes,goalMinutes,firstBudgetMinutes}=config; const wake=dateFromKey(key);wake.setHours(0,wakeMinutes,0,0); const max=Math.max(0,Math.floor((midnightMs(key)-Math.max(now,+wake))/60000)); if(firstBudgetMinutes>max)throw Error("初日の残り時間が変わりました。再設定してください。"); return {settings:{wakeMinutes,goalMinutes},activities:structuredClone(DEFAULT_ACTIVITIES),days:[{key,openingBank:0,activity:"堕落",activityStart:Math.max(now,+wake),wakeMinutes,goalMinutes,firstBudgetMinutes,totals:emptyTotals(),manualWithdrawn:0,transactions:[],closed:false,segments:[],sleepSegments:[],sleepActive:null}]}; },
   apply(backup){ const next=validateBackup(backup); const old=JSON.stringify(data); localStorage.setItem(KEY+"_before_cloud",old); localStorage.setItem(KEY,JSON.stringify(next)); data=structuredClone(next); if($("history-page").classList.contains("active"))renderHistory(); if($("settings-page").classList.contains("active")){const w=data.settings.wakeMinutes; $("wake-time").value=`${String(Math.floor(w/60)).padStart(2,"0")}:${String(w%60).padStart(2,"0")}`; $("goal-hours").value=Math.floor(data.settings.goalMinutes/60); $("goal-minutes").value=data.settings.goalMinutes%60; renderActivityEditor();} render(); }
 });
