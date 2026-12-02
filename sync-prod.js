@@ -15,10 +15,18 @@ const snapshot=()=>bridge().snapshot();
 const dirty=()=>!!base&&canon(snapshot())!==base.hash;
 const pack=(data,owner)=>({format:'daraku-countdown-backup',version:1,exportedAt:new Date().toISOString(),data,operationDevice:owner});
 function gate(v){window.darakuCanEdit=!!v;}
-function ui(){ $('cloud-delete').disabled=!user||busy||deleting||!navigator.onLine; $('cloud-pull').hidden=!conflict;$('cloud-push').hidden=!conflict;$('cloud-init').hidden=!!window.darakuCanEdit; $('cloud-refresh').disabled=!user||busy;$('cloud-init').disabled=!user||busy||!ready||conflict||window.darakuCanEdit||!navigator.onLine;$('cloud-pull').disabled=!user||busy||!conflict||!navigator.onLine;$('cloud-push').disabled=!user;$('cloud-logout').disabled=!user||busy||dirty();$('cloud-register').disabled=!!user||busy; }
+function rankSyncStatus(){
+ const el=$('cloud-rank-status');if(!el)return;
+ if(!user||!base){el.textContent='ランク同期：接続確認待ち';return;}
+ const remote=window.darakuConfirmedData?.rankState;
+ const local=snapshot().rankState;
+ const describe=r=>r?`${r.rp} RP / 連続 ${r.streak}日 / 最高 ${r.peak} RP / 最終精算 ${r.lastDate||'未精算'}`:'未初期化';
+ el.textContent=`クラウド確認済み（rev ${base.revision}）：${describe(remote)}\n端末：${describe(local)}${conflict?' / 競合':dirty()?' / 未同期あり':''}`;
+}
+function ui(){ $('cloud-delete').disabled=!user||busy||deleting||!navigator.onLine; $('cloud-pull').hidden=!conflict;$('cloud-push').hidden=!conflict;$('cloud-init').hidden=!!window.darakuCanEdit; $('cloud-refresh').disabled=!user||busy;$('cloud-init').disabled=!user||busy||!ready||conflict||window.darakuCanEdit||!navigator.onLine;$('cloud-pull').disabled=!user||busy||!conflict||!navigator.onLine;$('cloud-push').disabled=!user;$('cloud-logout').disabled=!user||busy||dirty();$('cloud-register').disabled=!!user||busy; rankSyncStatus(); }
 function remember(d){window.darakuConfirmedData=structuredClone(d.backup.data);base={uid:user.uid,revision:d.revision,hash:canon(d.backup.data),owner:d.backup.operationDevice||null};localStorage.setItem(JOURNAL,JSON.stringify(base));}
 function read(s){if(!s.exists())throw Error('クラウド初期記録がありません');const d=s.data();if(d.ownerUid!==user.uid||d.format!=='daraku-sync-v1'||!Number.isSafeInteger(d.revision)||d.revision<1)throw Error('クラウド形式不正');bridge().validate(d.backup);return d;}
-function adopt(d){gate(false);bridge().apply(d.backup);remember(d);conflict=false;gate(base.owner===device);}
+function adopt(d){gate(false);bridge().apply(d.backup);remember(d);conflict=false;gate(base.owner===device);if(window.darakuCanEdit)bridge().advance();}
 function matches(d,b){return d.revision===b.revision&&canon(d.backup.data)===b.hash&&(d.backup.operationDevice||null)===b.owner;}
 function fail(t){conflict=true;gate(false);status('競合：操作停止');result(t+'。未同期記録をJSON保存してから解消してください。');}
 function schedule(){clearTimeout(timer);timer=setTimeout(()=>sync(),300);}

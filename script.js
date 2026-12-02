@@ -110,7 +110,7 @@ function settlementAmounts(day){
   const basic=basicBudget(day.key)+sleepBonus(day,midnightMs(day.key));
   const unusedBasic=Math.max(0,basic-daraku);
   const manualUsed=Math.min(day.manualWithdrawn,Math.max(0,daraku-basic));
-  return {basic,daraku,unusedBasic,refund:day.manualWithdrawn-manualUsed,overrun:Math.max(0,daraku-basic-day.manualWithdrawn),finalBalance:day.openingBank+basic-daraku};
+  return {basic,daraku,unusedBasic,refund:day.manualWithdrawn-manualUsed,overrun:Math.max(0,daraku-basic-day.manualWithdrawn),finalBalance:day.openingBank+basic-daraku-freezeSpent(day)};
 }
 function settle(day) {
   if(day.closed)return;
@@ -137,14 +137,24 @@ function recalculateFrom(index){
     day.closingBank=finalBalance;
   }
 }
+function rankState(){return data.rankState||{rp:0,streak:0,peak:0,startDate:nextDay(dayKey(new Date())),lastDate:null};}
+window.darakuRankState=()=>({...rankState()});
+function settleRank(day){
+ const end=midnightMs(day.key);
+ const ms=Math.max(0,Math.floor(metrics(day,end).productive+sleepBonus(day,end)));
+ const frozen=data.days.some(d=>d.transactions.some(t=>t.label==="ランク凍結購入"&&t.freezeDate===day.key));
+ data.rankState=DarakuRank.settleRecord(rankState(),day.key,ms,frozen);
+}
 function synchronize(now=new Date()) {
   if(!canEdit())return;
   const key=dayKey(now);
   let day=activeDay();
   if(key<day.key) return; // 端末の日付を過去へ変更した場合はデータを壊さない
   let changed=false;
+  if(!data.rankState){data.rankState=rankState();changed=true;}
   while(day.key<key) {
     settle(day);
+    settleRank(day);
     const following=newDay(nextDay(day.key),day.closingBank);
     data.days.push(following);
     day=following;
@@ -162,18 +172,41 @@ function synchronize(now=new Date()) {
   }
   if(changed) save();
 }
+// Stage 3: purchase ledger, separate from ordinary withdrawals.
+function freezeSpent(day){return day.transactions.filter(t=>t.label==="ランク凍結購入").reduce((sum,t)=>sum-t.amount,0);}
+function freezeStatus(now=new Date()){
+  const today=dayKey(now), tomorrow=nextDay(today), reserved=new Set(data.days.flatMap(d=>d.transactions.filter(t=>t.label==="ランク凍結購入").map(t=>t.freezeDate)));
+  let cursor=tomorrow, run=0, gap=0;
+  const prev=k=>{const d=dateFromKey(k);d.setDate(d.getDate()-1);return dayKey(d);};
+  cursor=prev(cursor);
+  while(!reserved.has(cursor)&&gap<3){gap++;cursor=prev(cursor);}
+  while(reserved.has(cursor)){run++;cursor=prev(cursor);}
+  const cooldown=run>=5&&gap<3?3-gap:0;
+  return {today,tomorrow,active:reserved.has(today),reserved:reserved.has(tomorrow),run:gap===0?run:0,cooldown,balance:metrics(activeDay(),+now).bankNow,editable:canEdit()&&activeDay().key===today};
+}
+window.darakuFreezeStatus=freezeStatus;
+window.darakuBuyFreeze=function(){
+  if(!canEdit())return;
+  synchronize();const before=freezeStatus(),cost=DarakuRank.rankFor(rankState().rp).freezeMinutes*60000;
+  if(!before.editable||before.reserved||before.cooldown||before.run>=5||before.balance<cost)return;
+  if(!confirm(`${before.tomorrow} のランクを凍結しますか？\n銀行から ${format(cost)} を消費します。返金・取消はできません。`))return;
+  synchronize();const after=freezeStatus();if(!after.editable||after.tomorrow!==before.tomorrow||after.reserved||after.cooldown||after.run>=5||after.balance<cost||DarakuRank.rankFor(rankState().rp).freezeMinutes*60000!==cost)return;
+  const day=activeDay();day.transactions.push({label:"ランク凍結購入",amount:-cost,at:Date.now(),freezeDate:after.tomorrow});
+  try{save();}catch(e){day.transactions.pop();alert("保存できませんでした。");return;}render();
+};
 function metrics(day,nowMs) {
   const totals=totalsAt(day,nowMs);
   const basic=basicBudget(day.key)+sleepBonus(day,nowMs);
   const daraku=totals["堕落"];
   const manual=day.manualWithdrawn;
-  const bankNow=day.openingBank-manual;
+  const bankNow=day.openingBank-manual-freezeSpent(day);
   // ホーム画面は「今日の基本予算＋今日の手動引き出し－今日の堕落時間」。
   // 銀行の未引き出し残高は含めない。予算超過は0:00に精算する。
   const remaining=basic+manual-daraku;
   const productive=Object.entries(totals).filter(([a])=>a!=="堕落").reduce((sum,[,v])=>sum+v,0);
   return {totals,basic,daraku,productive,bankNow,remaining};
 }
+window.darakuRefreshRank=()=>{const day=activeDay(),now=Date.now();window.darakuRenderRank?.(metrics(day,now).productive+sleepBonus(day,now));};
 function render() {
   synchronize();
   const day=activeDay(),now=Date.now(),sleeping=now<wakeMs(day.key);
@@ -195,6 +228,7 @@ function render() {
   document.querySelectorAll("[data-minutes]").forEach(b=>b.disabled=!canWithdraw);
   $("withdraw-form").querySelector("button").disabled=!canWithdraw;
   renderTransactions();
+  window.darakuRenderRank?.(m.productive+sleepBonus(day,now));
   if ($("graphs-page").classList.contains("active")) renderGraphs();
 }
 function switchActivity(next) {
@@ -474,10 +508,10 @@ function showGraphs(kind,origin){
 $("bank-graph-button").addEventListener("click",()=>showGraphs("bank","bank"));
 $("history-graphs").addEventListener("click",()=>showGraphs("activity","history"));
 document.querySelectorAll("[data-chart]").forEach(button=>button.addEventListener("click",()=>{chartKind=button.dataset.chart;renderGraphs();}));
-document.querySelectorAll("[data-period]").forEach(button=>button.addEventListener("click",()=>{chartPeriod=button.dataset.period;renderGraphs();}));
+document.querySelectorAll("[data-period]:not(#f-ranking [data-period])").forEach(button=>button.addEventListener("click",()=>{chartPeriod=button.dataset.period;renderGraphs();}));
 function renderGraphs(){
   document.querySelectorAll("[data-chart]").forEach(b=>b.classList.toggle("active",b.dataset.chart===chartKind));
-  document.querySelectorAll("[data-period]").forEach(b=>b.classList.toggle("active",b.dataset.period===chartPeriod));
+  document.querySelectorAll("[data-period]:not(#f-ranking [data-period])").forEach(b=>b.classList.toggle("active",b.dataset.period===chartPeriod));
   $("activity-chart-panel").hidden=chartKind!=="activity";
   $("bank-chart-panel").hidden=chartKind!=="bank";
   $("timeline-chart-panel").hidden=chartKind!=="timeline";
@@ -689,10 +723,13 @@ function validateBackup(backup) {
     for (const [id,value] of Object.entries(day.totals)) if (!ids.has(id) || !Number.isFinite(value) || value<0) throw Error("活動時間が正しくありません。");
     for (const tx of day.transactions) if (!tx || typeof tx.label!=="string" || !Number.isFinite(tx.amount) || !Number.isFinite(tx.at)) throw Error("銀行取引データが正しくありません。");
     for (const seg of [...(day.segments||[]),...(day.sleepSegments||[])]) if(!ids.has(seg.id)||!Number.isFinite(seg.start)||!Number.isFinite(seg.end)||seg.end<=seg.start)throw Error("活動区間が正しくありません。");
+    for(const tx of day.transactions) if(tx.label==="ランク凍結購入" && (tx.freezeDate!==nextDay(day.key)||!Number.isSafeInteger(tx.amount)||tx.amount>=0||!DarakuRank.ranks.some(r=>-tx.amount===r.freezeMinutes*60000))) throw Error("凍結購入データが正しくありません。");
+    if(day.transactions.filter(t=>t.label==="ランク凍結購入").length>1)throw Error("凍結予約が重複しています。");
     if (day.closed && !Number.isFinite(day.closingBank)) throw Error("銀行残高が正しくありません。");
     previous=day.key;
   }
   if (restored.days.slice(0,-1).some(d=>!d.closed) || restored.days.at(-1).closed) throw Error("日付の状態が正しくありません。");
+  if(restored.rankState!==undefined){const r=restored.rankState;const validDate=k=>typeof k==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(k)&&dayKey(dateFromKey(k))===k;if(!r||![r.rp,r.streak,r.peak].every(n=>Number.isSafeInteger(n)&&n>=0)||r.peak<r.rp||!validDate(r.startDate)||(r.lastDate!==null&&(!validDate(r.lastDate)||r.lastDate<r.startDate||r.lastDate>=restored.days.at(-1).key)))throw Error("ランク記録が正しくありません。");}
   return restored;
 }
 
@@ -785,6 +822,7 @@ if ('serviceWorker' in navigator) {
 // Stage 11C: explicit bridge; no automatic remote writes.
 window.darakuCloudBridge = Object.freeze({
   snapshot(){ return structuredClone(data); },
+  advance(){ if(canEdit()) synchronize(); },
   validate(backup){ return structuredClone(validateBackup(backup)); },
   fresh(config){ const now=Date.now(),key=dayKey(new Date(now)); const {wakeMinutes,goalMinutes,firstBudgetMinutes}=config; const wake=dateFromKey(key);wake.setHours(0,wakeMinutes,0,0); const max=Math.max(0,Math.floor((midnightMs(key)-Math.max(now,+wake))/60000)); if(firstBudgetMinutes>max)throw Error("初日の残り時間が変わりました。再設定してください。"); return {settings:{wakeMinutes,goalMinutes},activities:structuredClone(DEFAULT_ACTIVITIES),days:[{key,openingBank:0,activity:"堕落",activityStart:Math.max(now,+wake),wakeMinutes,goalMinutes,firstBudgetMinutes,totals:emptyTotals(),manualWithdrawn:0,transactions:[],closed:false,segments:[],sleepSegments:[],sleepActive:null}]}; },
   apply(backup){ const next=validateBackup(backup); const old=JSON.stringify(data); localStorage.setItem(KEY+"_before_cloud",old); localStorage.setItem(KEY,JSON.stringify(next)); data=structuredClone(next); if($("history-page").classList.contains("active"))renderHistory(); if($("settings-page").classList.contains("active")){const w=data.settings.wakeMinutes; $("wake-time").value=`${String(Math.floor(w/60)).padStart(2,"0")}:${String(w%60).padStart(2,"0")}`; $("goal-hours").value=Math.floor(data.settings.goalMinutes/60); $("goal-minutes").value=data.settings.goalMinutes%60; renderActivityEditor();} render(); }

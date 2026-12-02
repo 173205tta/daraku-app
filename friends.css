@@ -11,3 +11,15 @@
 
 /* Ranking presentation */
 .rank-summary,.rank-card{background:#1d2939;border:1px solid #334155;border-radius:14px;padding:14px;margin:10px 0;box-sizing:border-box;min-width:0}.rank-summary{display:grid;gap:6px;background:linear-gradient(135deg,#163b36,#1d2939);border-color:#28645a}.rank-summary span,.rank-summary small{color:#a7c5c0;font-size:13px}.rank-summary strong{color:#6ee7b7;font-size:22px}.rank-card{--rank-color:#94a3b8}.rank-1{--rank-color:#eab308;border-color:#78612d}.rank-2{--rank-color:#cbd5e1}.rank-3{--rank-color:#d99a68}.rank-self{border-color:#34d399;background:#17332f}.rank-line{display:flex;align-items:center;gap:12px}.rank-medal{display:grid;place-items:center;flex:0 0 38px;height:38px;border-radius:12px;background:#111827;color:var(--rank-color);font-size:23px;font-weight:700}.rank-info{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}.rank-info strong{color:var(--rank-color);font-size:15px}.rank-info span{color:#f1f5f9;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}.rank-track{height:5px;background:#334155;border-radius:99px;overflow:hidden;margin-top:12px}.rank-track div{height:100%;background:var(--rank-color);border-radius:99px}.rank-self .rank-track div{background:#34d399}.friend-tabs button[aria-pressed=true]{background:#115e59;border-color:#34d399;color:#a7f3d0}.friend-tabs button{min-width:0;white-space:nowrap;padding-inline:4px}
+
+.friend-rank-emblem{margin-left:auto;flex:0 0 72px;display:grid;justify-items:center;align-content:center;gap:2px;color:#cbd5e1;font-size:10px;text-align:center}.friend-rank-emblem svg{width:64px;height:58px;display:block}.friend-rank-emblem small{font-size:10px;line-height:1.2}.rank-info{flex:1}.rank-line{gap:8px}
+
+/* Compact ranking period selector */
+.friend-period-wrap{position:relative;flex:1;min-width:0}.friend-period-tabs>button,.friend-period-wrap>button{min-height:40px;font-size:14px}.friend-period-wrap>button{width:100%;display:flex;align-items:center;justify-content:center;gap:8px}.friend-period-wrap>button span:last-child{font-size:18px;line-height:1}#friend-period-menu{position:absolute;top:calc(100% + 5px);left:0;right:0;z-index:20;background:#253245;border:1px solid #475569;border-radius:10px;padding:5px;box-shadow:0 8px 20px #0006;display:grid;gap:4px}#friend-period-menu button{width:100%;text-align:left;padding:10px;border-color:transparent}#friend-period-menu button[aria-pressed=true]{border-color:#34d399}
+
+/* Equal-width period controls and centered SVG chevron */
+.friend-period-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.friend-period-tabs>button,.friend-period-wrap>#friend-period-toggle{box-sizing:border-box;width:100%;height:42px;min-height:42px;margin:0;padding:0 8px;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1.2}
+#friend-period-toggle #friend-period-label{font-size:inherit;line-height:inherit}
+#friend-period-toggle .friend-period-chevron{display:block;flex:0 0 16px;width:16px;height:16px;transition:transform .15s ease}
+#friend-period-toggle[aria-expanded="true"] .friend-period-chevron{transform:rotate(180deg)}
