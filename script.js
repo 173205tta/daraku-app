@@ -757,11 +757,16 @@ function renderActivityChart(){
   const days=chartDays();
   if(!days.length){root.appendChild(graphText("p","chart-empty","活動記録はまだありません"));return;}
   const groups=new Map();
+  const chartNow=Date.now();
   days.forEach(d=>{
     const key=groupKey(d.key,chartPeriod);
-    if(!groups.has(key))groups.set(key,{key,totals:{}});
+    if(!groups.has(key))groups.set(key,{key,totals:{},subs:new Map()});
     const t=groups.get(key).totals;
     Object.entries(d.totals).forEach(([id,v])=>{t[id]=(t[id]||0)+v;});
+    const source=data.days.find(x=>x.key===d.key), subs=groups.get(key).subs;
+    const add=(seg)=>{if(!seg?.sub||seg.id==="堕落")return;const n=Math.max(0,Math.min(seg.end,chartNow)-seg.start);if(!n)return; if(!subs.has(seg.id))subs.set(seg.id,new Map());const m=subs.get(seg.id);m.set(seg.sub,(m.get(seg.sub)||0)+n);};
+    for(const seg of [...(source.segments||[]),...(source.sleepSegments||[]),historyLiveSegment(source,false,chartNow),historyLiveSegment(source,true,chartNow)])add(seg);
+
   });
   const items=Array.from(groups.values()).slice(chartPeriod==="day"?-7:chartPeriod==="week"?-8:-6);
   const max=Math.max(1,...items.map(x=>Object.values(x.totals).reduce((a,b)=>a+b,0)));
@@ -776,33 +781,27 @@ function renderActivityChart(){
     ids.forEach(id=>{
       const amount=item.totals[id]||0;
       if(amount<=0)return;
-      const part=graphText("button","bar-part","");
-      part.type="button";
-      part.style.height=`${amount/max*175}px`;
-      part.style.backgroundColor=colors.get(id)||"#64748b";
+      const base=colors.get(id)||"#64748b";
+      const known=subItems(id), recorded=item.subs.get(id)||new Map();
+      const keys=[...new Set([...known.map(x=>x.id),...recorded.keys()])];
+      const shade=(index)=>{if(index<0)return base;const mix=index%2===0?0.18+0.12*(Math.floor(index/2)%5):-(0.18+0.12*(Math.floor(index/2)%5));const target=mix>0?255:0;return "#"+[1,3,5].map(i=>Math.round(parseInt(base.slice(i,i+2),16)*(1-Math.abs(mix))+target*Math.abs(mix)).toString(16).padStart(2,"0")).join("");};
+      let remaining=amount;
+      const parts=keys.map((key,i)=>{const n=Math.min(remaining,Math.max(0,recorded.get(key)||0));remaining-=n;return {name:subName(id,key)||"削除済みの小項目",n,color:shade(i)};}).filter(x=>x.n>0);
+      if(remaining>0)parts.push({name:"小項目なし",n:remaining,color:base});
+      const part=graphText("button","bar-part","");part.type="button";
+      part.style.height=`${amount/max*175}px`;part.style.backgroundColor=base;part.style.position="relative";part.style.display="flex";part.style.flexDirection="column";
+      for(const p of parts){const stripe=document.createElement("span");stripe.style.cssText=`display:block;width:100%;flex:0 0 ${p.n/amount*100}%;background:${p.color};pointer-events:none`;part.append(stripe);}
       part.setAttribute("aria-label",`${item.key} ${names.get(id)||id}: ${format(amount)}`);
       const selected=activityChartSelection?.key===item.key&&activityChartSelection?.id===id;
       const showDetail=()=>{
         const periodLabel=chartPeriod==="week"?item.key+"〜（週間）":item.key;
-        const value=graphText("strong","",`${names.get(id)||id}：${format(amount)}`);
-        value.style.color=colors.get(id)||"#64748b";
+        const value=graphText("strong","",`${names.get(id)||id}：${format(amount)}`);value.style.color=base;
         detail.replaceChildren(graphText("span","",periodLabel),value);
-        const breakdown=new Map();const now=Date.now();
-        for(const d of data.days.filter(d=>groupKey(d.key,chartPeriod)===item.key)){
-          const add=(seg)=>{if(!seg||seg.id!==id)return;const n=Math.max(0,Math.min(seg.end,now)-seg.start);const label=subName(id,seg.sub)||"指定なし";breakdown.set(label,(breakdown.get(label)||0)+n);};
-          for(const seg of [...(d.segments||[]),...(d.sleepSegments||[]),historyLiveSegment(d,false,now),historyLiveSegment(d,true,now)])add(seg);
-          if(d.totals[id])breakdown.set("指定なし",(breakdown.get("指定なし")||0)+d.totals[id]);
-        }
-        if(id!=="堕落"&&[...breakdown.keys()].some(n=>n!=="指定なし"))for(const [n,v] of breakdown){const line=graphText("div","",`${n}：${format(v)}`);line.style.color=colors.get(id)||"#64748b";detail.append(line);}
+        if(id!=="堕落"&&(known.length||recorded.size))for(const p of parts){const line=graphText("div","",`${p.name}：${format(p.n)}`);const dot=document.createElement("i");dot.style.cssText=`display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px;background:${p.color}`;line.prepend(dot);detail.append(line);}
         detail.hidden=false;
       };
-      part.setAttribute("aria-pressed",String(selected));
-      if(selected)showDetail();
-      part.addEventListener("click",()=>{
-        activityChartSelection={key:item.key,id};
-        root.querySelectorAll(".bar-part").forEach(b=>b.setAttribute("aria-pressed",String(b===part)));
-        showDetail();
-      });
+      part.setAttribute("aria-pressed",String(selected));if(selected)showDetail();
+      part.addEventListener("click",()=>{activityChartSelection={key:item.key,id};root.querySelectorAll(".bar-part").forEach(b=>b.setAttribute("aria-pressed",String(b===part)));showDetail();});
       track.appendChild(part);
     });
     col.appendChild(track);
