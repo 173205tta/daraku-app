@@ -13,6 +13,9 @@ const DEFAULT_ACTIVITIES = [
 ];
 const activityIds=()=>data.activities.map(a=>a.id);
 const activityById=id=>data.activities.find(a=>a.id===id);
+const subItems=id=>activityById(id)?.subItems||[];
+const subName=(id,sub)=>subItems(id).find(x=>x.id===sub)?.name||"";
+const activityLabel=(id,sub)=>{const name=activityById(id)?.name||id||"記録なし", n=subName(id,sub);return n?`${name}（${n}）`:name;};
 const visibleActivities=()=>data.activities.filter(a=>!a.archived);
 const customActivities=()=>data.activities.filter(a=>a.id.startsWith("custom_")&&!a.archived);
 const safeColor=value=>/^#[0-9a-fA-F]{6}$/.test(value)?value:"#0f766e";
@@ -97,13 +100,31 @@ function totalsAt(day,atMs){
 function closeRegular(day,atMs){
   const start=Math.max(day.activityStart,wakeMs(day.key));
   const end=Math.min(atMs,midnightMs(day.key));
-  if(end>start)day.segments.push({id:day.activity,start,end});
+  if(end>start)day.segments.push({id:day.activity,sub:day.activitySub||null,start,end});
   day.activityStart=atMs;
+}
+// 誤タップ対策：通常の手動切替で終了した短い区間だけを直前へ吸収する。
+function closeRegularSwitch(day,now,next,sub=null){
+  const start=Math.max(day.activityStart,wakeMs(day.key));
+  const previous=day.segments.at(-1);
+  if(now>=start && now-start<60000 && previous && previous.end===start){
+    previous.end=now;
+    day.activityStart=now;
+  }else{
+    closeRegular(day,now);
+  }
+  // 同じ活動へ戻った場合は連続区間として再開する。
+  const last=day.segments.at(-1);
+  if(last && last.id===next && (last.sub||null)===sub && last.end===now && !last.generated){
+    day.activityStart=last.start;
+    day.segments.pop();
+  }
+  day.activity=next;day.activitySub=sub;
 }
 function closeSleep(day,atMs){
   if(!day.sleepActive)return;
   const end=Math.min(atMs,wakeMs(day.key));
-  if(end>day.sleepActive.start)day.sleepSegments.push({id:day.sleepActive.id,start:day.sleepActive.start,end});
+  if(end>day.sleepActive.start)day.sleepSegments.push({id:day.sleepActive.id,sub:day.sleepActive.sub||null,start:day.sleepActive.start,end});
   day.sleepActive=null;
 }
 function settlementAmounts(day){
@@ -174,9 +195,9 @@ function synchronize(now=new Date()) {
   // 起床前の区間はボーナス、起床後の区間は通常の活動時間になる。
   const wake=wakeMs(day.key);
   if(!day.closed && now.getTime()>=wake && day.sleepActive){
-    const continuingId=day.sleepActive.id;
+    const continuingId=day.sleepActive.id, continuingSub=day.sleepActive.sub||null;
     closeSleep(day,wake);
-    day.activity=continuingId;
+    day.activity=continuingId;day.activitySub=continuingSub;
     day.activityStart=wake;
     changed=true;
   }
@@ -223,7 +244,7 @@ function render() {
   const m=metrics(day,now);
   $("remaining").textContent=sleeping?"--:--:--":format(m.remaining);
   $("remaining").style.color=m.remaining<0?"#f87171":"#34d399";
-  $("status").textContent=sleeping?(day.sleepActive?`${activityById(day.sleepActive.id)?.name||"活動"}を計測中（睡眠モード）`:"睡眠モード・活動タイマー停止"):day.activity==="堕落"?"☕ 堕落中・カウントダウン中":`${activityById(day.activity)?.name??"活動"}中・カウントダウン停止`;
+  $("status").textContent=sleeping?(day.sleepActive?`${activityLabel(day.sleepActive.id,day.sleepActive.sub)}を計測中（睡眠モード）`:"睡眠モード・活動タイマー停止"):day.activity==="堕落"?"☕ 堕落中・カウントダウン中":`${activityLabel(day.activity)}中${subName(day.activity,day.activitySub)?`（${subName(day.activity,day.activitySub)}）`:""}・カウントダウン停止`;
   $("productive").textContent=format(sleeping?sleepBonus(day,now):m.productive+sleepBonus(day,now));
   $("bank").textContent=format(m.bankNow);
   $("bank-large").textContent=format(m.bankNow);
@@ -241,23 +262,22 @@ function render() {
   window.darakuRenderRank?.(m.productive+sleepBonus(day,now));
   if ($("graphs-page").classList.contains("active")) renderGraphs();
 }
-function switchActivity(next) {
+function switchActivity(next,sub=null) {
+  if(!canEdit())return;
   synchronize();
   const day=activeDay(),now=Date.now();
   if(!visibleActivities().some(a=>a.id===next))return;
   if(now<wakeMs(day.key)){
     if(next==="堕落"){alert("睡眠モード中は堕落タイマーを開始できません");return;}
     if(day.sleepActive){
-      if(day.sleepActive.id===next){closeSleep(day,now);save();render();return;}
+      if(day.sleepActive.id===next && (day.sleepActive.sub||null)===sub){if(now-day.sleepActive.start<60000)day.sleepActive=null;else closeSleep(day,now);save();render();return;}
       alert("先に計測中の活動をもう一度押して停止してください");return;
     }
-    if(!confirm(`${activityById(next)?.name||"活動"}タイマーを進めますか？`))return;
-    day.sleepActive={id:next,start:now};save();render();return;
+    if(!confirm(`${activityLabel(next,sub)}タイマーを進めますか？`))return;
+    day.sleepActive={id:next,sub,start:now};save();render();return;
   }
-  if(day.activity===next)return;
-  closeRegular(day,now);
-  day.activity=next;
-  day.activityStart=now;
+  if(day.activity===next&&(day.activitySub||null)===sub)return;
+  closeRegularSwitch(day,now,next,sub);
   save();render();
 }
 function withdraw(minutes) {
@@ -297,10 +317,10 @@ function historyLiveSegment(day,sleep,now){
   if(sleep){
     if(!day.sleepActive)return null;
     const start=day.sleepActive.start,end=Math.min(now,wake);
-    return end>start?{id:day.sleepActive.id,start,end}:null;
+    return end>start?{id:day.sleepActive.id,sub:day.sleepActive.sub||null,start,end}:null;
   }
   const start=Math.max(day.activityStart,wake),end=Math.min(now,midnightMs(day.key));
-  return end>start?{id:day.activity,start,end}:null;
+  return end>start?{id:day.activity,sub:day.activitySub||null,start,end}:null;
 }
 function renderHistory(original=null){
   synchronize();
@@ -308,9 +328,12 @@ function renderHistory(original=null){
   const days=data.days.slice().reverse();
   const editable=days;
   const editor=document.createElement("form");editor.className="card compact-history-editor";
-  editor.innerHTML=`<h3>✏️ 記録を修正</h3><label>日付<select id="edit-date" required></select></label><div class="compact-time-row"><label>開始時間<span class="compact-time-input"><input id="edit-start" type="text" inputmode="text" placeholder="HH:MM" maxlength="5" required></span></label><label>終了時間<span class="compact-time-input"><input id="edit-end" type="text" inputmode="text" placeholder="HH:MM" maxlength="5" required></span></label></div><label>変更後の項目<select id="edit-activity" required></select></label><button type="submit">この時間帯を修正</button><p id="edit-feedback" class="hint" role="status"></p>`;
+  editor.innerHTML=`<h3>✏️ 記録を修正</h3><label>日付<select id="edit-date" required></select></label><div class="compact-time-row"><label>開始時間<span class="compact-time-input"><input id="edit-start" type="text" inputmode="text" placeholder="HH:MM" maxlength="5" required></span></label><label>終了時間<span class="compact-time-input"><input id="edit-end" type="text" inputmode="text" placeholder="HH:MM" maxlength="5" required></span></label></div><label>変更後の項目<select id="edit-activity" required></select></label><label>小項目<select id="edit-sub"></select></label><button type="submit">この時間帯を修正</button><p id="edit-feedback" class="hint" role="status"></p>`;
   root.appendChild(editor);
   const dateSelect=editor.querySelector("#edit-date"),start=editor.querySelector("#edit-start"),end=editor.querySelector("#edit-end"),activity=editor.querySelector("#edit-activity"),feedback=editor.querySelector("#edit-feedback");
+  const subSelect=editor.querySelector("#edit-sub");
+  const updateSub=(selected=null)=>{subSelect.replaceChildren(new Option("指定なし",""));for(const x of subItems(activity.value))if(!x.archived||x.id===selected)subSelect.add(new Option(x.name+(x.archived?"（削除済み）":""),x.id));subSelect.value=selected||"";};
+  activity.addEventListener("change",()=>updateSub());
   const timeString=ms=>{const d=new Date(ms);return [d.getHours(),d.getMinutes()].map(x=>String(x).padStart(2,"0")).join(":");};
   for(const day of editable){const o=document.createElement("option");o.value=day.key;o.textContent=day.key;dateSelect.appendChild(o);}
   function updateEditor(){
@@ -325,13 +348,13 @@ function renderHistory(original=null){
     }
     activity.replaceChildren();
     data.activities.forEach(a=>{const o=document.createElement("option");o.value=a.id;o.textContent=`${a.icon} ${a.name}`;activity.appendChild(o);});
-    activity.value=sessions[0]?.id||"堕落";
+    activity.value=sessions[0]?.id||"堕落";updateSub(sessions[0]?.sub);
     feedback.textContent="変更する時間帯を選んでください。記録の一部だけでも変更できます。";
   }
   dateSelect.value=$("timeline-date").value;
   dateSelect.addEventListener("change",()=>{original=null;updateEditor();});
   if(editable.length)updateEditor();else{editor.querySelector("button").disabled=true;feedback.textContent="編集できる時刻付き記録がまだありません。";}
-  if(original){dateSelect.disabled=true;start.value=timeString(original.start);end.value=original.end===midnightMs(dateSelect.value)?"24:00":timeString(original.end);activity.value=original.id||"堕落";}
+  if(original){dateSelect.disabled=true;start.value=timeString(original.start);end.value=original.end===midnightMs(dateSelect.value)?"24:00":timeString(original.end);activity.value=original.id||"堕落";updateSub(original.sub);}
   const cancel=document.createElement("button");cancel.type="button";cancel.textContent="キャンセル";cancel.onclick=()=>{root.hidden=true;root.replaceChildren();};editor.appendChild(cancel);
   editor.addEventListener("submit",e=>{
     e.preventDefault();
@@ -348,8 +371,8 @@ function renderHistory(original=null){
     if(Math.max(to,original?.end||0)>wake && Object.values(day.totals).some(v=>v>0)){feedback.textContent="旧版の時刻なし集計がある日は起床後の修正ができません。";return;}
     const ranges=[];
     if(original&&original.id){if(original.start<from)ranges.push([original.start,Math.min(from,original.end),"堕落",true]);if(original.end>to)ranges.push([Math.max(to,original.start),original.end,"堕落",true]);}
-    ranges.push([from,to,activity.value]);
-    for(const [a,b,id,generated] of ranges)for(const sleep of [true,false]){
+    ranges.push([from,to,activity.value,false,subSelect.value||null]);
+    for(const [a,b,id,generated,sub=null] of ranges)for(const sleep of [true,false]){
       const lo=sleep?a:Math.max(a,wake), hi=sleep?Math.min(b,wake):b;
       if(hi<=lo)continue;
       const key=sleep?"sleepSegments":"segments";
@@ -363,10 +386,10 @@ function renderHistory(original=null){
         if(seg.start<lo)result.push({...seg,end:lo});
         if(seg.end>hi)result.push({...seg,start:hi});
       }
-      if(!sleep||id!=="堕落")result.push({id,start:lo,end:hi,...(generated&&id==="堕落"?{generated:true}:{})});
+      if(!sleep||id!=="堕落")result.push({id,sub,start:lo,end:hi,...(generated&&id==="堕落"?{generated:true}:{})});
       result.sort((a,b)=>a.start-b.start);
       const merged=[];
-      for(const seg of result){const last=merged.at(-1);if(last&&last.id===seg.id&&!!last.generated===!!seg.generated&&last.end===seg.start)last.end=seg.end;else merged.push({...seg});}
+      for(const seg of result){const last=merged.at(-1);if(last&&last.id===seg.id&&(last.sub||null)===(seg.sub||null)&&!!last.generated===!!seg.generated&&last.end===seg.start)last.end=seg.end;else merged.push({...seg});}
       day[key]=merged;
       if(splitLive){if(sleep)day.sleepActive.start=hi;else day.activityStart=hi;}
     }
@@ -375,6 +398,19 @@ function renderHistory(original=null){
   editor.scrollIntoView({block:"nearest"});
 }
 
+function chooseActivity(id){
+  if(!canEdit())return;
+  synchronize();const day=activeDay();
+  if(Date.now()<wakeMs(day.key)&&day.sleepActive?.id===id){switchActivity(id,day.sleepActive.sub||null);return;}
+  const items=subItems(id).filter(x=>!x.archived);
+  if(!items.length){switchActivity(id);return;}
+  const dialog=document.createElement("dialog");dialog.className="sub-dialog card";
+  const heading=document.createElement("h3");heading.textContent=activityLabel(id)+"：小項目を選択";dialog.append(heading);
+  const list=document.createElement("div");list.className="sub-choices";dialog.append(list);
+  for(const x of [...items,{id:null,name:"項目指定なし"}]){const b=document.createElement("button");b.type="button";b.textContent=x.name;b.onclick=()=>{dialog.close();switchActivity(id,x.id);};list.append(b);}
+  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="キャンセル";cancel.onclick=()=>dialog.close();dialog.append(cancel);
+  dialog.addEventListener("close",()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
+}
 function renderActivityButtons(totals,sleeping,activeId) {
   const root=$("activities-list");
   const shown=visibleActivities();
@@ -385,9 +421,9 @@ function renderActivityButtons(totals,sleeping,activeId) {
     shown.forEach(a=>{
       const b=document.createElement("button");b.type="button";b.className="activity";b.dataset.activity=a.id;b.style.backgroundColor=safeColor(a.color);
       const icon=document.createElement("span");icon.className="activity-icon";icon.textContent=a.icon;
-      const name=document.createElement("span");name.className="activity-name";name.textContent=a.name+"開始";
+      const name=document.createElement("span");name.className="activity-name";name.textContent=a.name;
       const time=document.createElement("small");time.className="activity-time";
-      b.append(icon,name,time);b.addEventListener("click",()=>switchActivity(a.id));root.appendChild(b);
+      b.append(icon,name,time);b.addEventListener("click",()=>chooseActivity(a.id));root.appendChild(b);
     });
   }
   root.querySelectorAll(".activity").forEach(b=>{
@@ -395,15 +431,30 @@ function renderActivityButtons(totals,sleeping,activeId) {
     b.classList.toggle("selected",sleeping?day.sleepActive?.id===b.dataset.activity:b.dataset.activity===activeId);
     const sleepTime=(day.sleepSegments||[]).filter(x=>x.id===b.dataset.activity).reduce((v,x)=>v+x.end-x.start,0)+(day.sleepActive?.id===b.dataset.activity?Math.max(0,Math.min(Date.now(),wakeMs(day.key))-day.sleepActive.start):0);
     b.querySelector(".activity-time").textContent=format((sleeping?0:(totals[b.dataset.activity]??0))+sleepTime);
-    b.querySelector(".activity-name").textContent=(activityById(b.dataset.activity)?.name||b.dataset.activity)+(sleeping&&day.sleepActive?.id===b.dataset.activity?"停止":"開始");
+    const selected=b.classList.contains("selected");
+    const id=b.dataset.activity;
+    const sub=selected?subName(id,sleeping?day.sleepActive?.sub:day.activitySub):"";
+    const label=b.querySelector(".activity-name");
+    const main=activityLabel(id)+(selected?(sleeping?" 停止":"中"):"開始");
+    const signature=JSON.stringify([main,sub]);
+    if(label.dataset.labelSignature!==signature){
+      label.dataset.labelSignature=signature;
+      label.textContent=main;
+      if(sub){const line=document.createElement("span");line.className="activity-sub-name";line.textContent=`（${sub}）`;label.append(line);}
+    }
   });
 }
 function renderActivityEditor() {
-  const root=$("activity-editor");root.replaceChildren();
+  const root=$("activity-editor");const opened=new Set([...root.querySelectorAll("details[open]")].map(x=>x.dataset.genre));root.replaceChildren();
   const note=document.createElement("p");note.className="hint";note.textContent=`その他の活動：${customActivities().length}/2個（基本項目は対象外）`;root.appendChild(note);
   data.activities.filter(a=>a.id!=="堕落"&&!a.archived).forEach(a=>{
     const form=document.createElement("form");form.className="card editor-form";
-    const title=document.createElement("h3");title.textContent=`${a.icon} ${a.name}`;
+    const fold=document.createElement("details");fold.className="activity-fold";fold.dataset.genre=a.id;fold.open=opened.has(a.id);
+    const title=document.createElement("summary");
+    const swatch=document.createElement("span");swatch.className="activity-swatch";swatch.style.backgroundColor=safeColor(a.color);swatch.textContent=a.icon;
+    const titleName=document.createElement("strong");titleName.textContent=a.name;
+    const editLabel=document.createElement("span");editLabel.className="activity-edit-label";editLabel.textContent="編集";
+    title.append(swatch,titleName,editLabel);fold.append(title,form);
     const nameLabel=document.createElement("label");nameLabel.textContent="活動名 ";
     const name=document.createElement("input");name.required=true;name.maxLength=12;name.value=a.name;nameLabel.appendChild(name);
     const iconLabel=document.createElement("label");iconLabel.textContent="アイコン ";
@@ -413,7 +464,7 @@ function renderActivityEditor() {
     const actions=document.createElement("div");actions.className="editor-actions";
     const saveBtn=document.createElement("button");saveBtn.type="submit";saveBtn.textContent="変更を保存";
     const deleteBtn=document.createElement("button");deleteBtn.type="button";deleteBtn.className="delete-activity";deleteBtn.textContent="削除";
-    actions.append(saveBtn,deleteBtn);form.append(title,nameLabel,iconLabel,colorLabel,actions);
+    actions.append(saveBtn,deleteBtn);form.append(nameLabel,iconLabel,colorLabel,actions);
     form.addEventListener("submit",e=>{
       e.preventDefault();const n=name.value.trim(),i=icon.value.trim();
       if(!n||!i){$("activity-message").textContent="名前とアイコンを入力してください";return;}
@@ -423,11 +474,21 @@ function renderActivityEditor() {
     deleteBtn.addEventListener("click",()=>{
       if(!confirm(`「${a.name}」を削除しますか？ 過去の活動時間は残ります。`))return;
       synchronize();const day=activeDay();
-      if(day.activity===a.id){const now=Date.now();closeRegular(day,now);day.activity="堕落";day.activityStart=now;}
+      if(day.activity===a.id){const now=Date.now();closeRegular(day,now);day.activity="堕落";day.activitySub=null;day.activityStart=now;}
       if(day.sleepActive?.id===a.id)closeSleep(day,Date.now());
       a.archived=true;save();renderActivityEditor();render();$("activity-message").textContent="活動を削除しました。過去の記録は保存されています";
     });
-    root.appendChild(form);
+    const panel=document.createElement("div");panel.className="sub-editor card";
+    const h=document.createElement("h3");h.textContent="小項目の管理";panel.append(h);
+    const validName=(n,except)=>n&&n.length<=60&&!subItems(a.id).some(x=>!x.archived&&x.id!==except&&x.name===n);
+    for(const x of subItems(a.id).filter(x=>!x.archived)){
+      const row=document.createElement("div");row.className="sub-edit-row";
+      const label=document.createElement("span");label.className="sub-item-name";label.textContent=x.name;
+      const edit=document.createElement("button");edit.type="button";edit.className="sub-icon-button";edit.setAttribute("aria-label",x.name+"の名前を変更");edit.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 5 5-12 12-6 1 1-6Z M14 5l5 5"/></svg>';edit.onclick=()=>{if(!canEdit())return;const value=prompt("小項目名を変更",x.name);if(value===null)return;const n=value.trim();if(!validName(n,x.id)){alert("名前が空欄、重複、または60文字を超えています");return;}x.name=n;save();renderActivityEditor();render();};
+      const del=document.createElement("button");del.type="button";del.className="sub-icon-button sub-delete";del.setAttribute("aria-label",x.name+"を削除");del.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>';del.onclick=()=>{if(!canEdit()||!confirm("小項目を削除しますか？ 過去の履歴は残ります。"))return;x.archived=true;save();renderActivityEditor();render();};row.style.setProperty("--sub-color",safeColor(a.color));row.append(label,edit,del);panel.append(row);
+    }
+    const addRow=document.createElement("div");addRow.className="sub-edit-row sub-add-row";const input=document.createElement("input");input.placeholder="例：数学";input.maxLength=60;const add=document.createElement("button");add.type="button";add.textContent="＋ 追加";add.onclick=()=>{if(!canEdit())return;const n=input.value.trim();if(!validName(n)){alert("名前が空欄または重複しています");return;} (a.subItems??=[]).push({id:crypto.randomUUID?.()||String(Date.now())+Math.random(),name:n,archived:false});save();renderActivityEditor();render();};addRow.append(input,add);panel.append(addRow);fold.append(panel);
+    root.appendChild(fold);
   });
 }
 $("add-activity-form").addEventListener("submit",e=>{
@@ -452,6 +513,7 @@ function showPage(name) {
   document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===`${name}-page`));
   if (name==="history") { showGraphs("timeline","history"); return; }
   if (name==="settings") {
+    document.querySelectorAll("#settings-page details").forEach(d=>d.open=false);
     const wake=data.settings.wakeMinutes;
     $("wake-time").value=`${String(Math.floor(wake/60)).padStart(2,"0")}:${String(wake%60).padStart(2,"0")}`;
     $("goal-hours").value=Math.floor(data.settings.goalMinutes/60);
@@ -462,6 +524,80 @@ function showPage(name) {
   render();
 }
 $("settings").addEventListener("click",()=>showPage("settings"));
+// Contextual help: content will be added separately for each screen.
+const pageHelp = {
+  "home-page": {title:"ホーム", sections:[
+    ["残り堕落時間", "今日、自由に堕落できる残り時間です。基本の堕落可能時間は、起床から午前0時までの時間から、設定した非堕落目標時間を差し引いて算出されます。", "堕落中はカウントダウンが進み、非堕落活動中は停止します。"],
+    ["活動の切り替え", "☕ 堕落：ゲームやSNSなど、自由に過ごす時間を計測します。", "📖 非堕落活動：勉強・筋トレ・仕事など、生産的な活動を計測します。活動中は残り堕落時間が減りません。"],
+    ["小項目について", "活動をさらに細かく分類できます。設定画面から勉強⇒【数学】【英語】などの小項目を追加すると、活動開始時に選択できます。", "小項目は何個でも追加できます。"],
+    ["自由時間銀行", "使わなかった堕落時間を貯蓄する仕組みです。貯蓄した時間は、後日引き出して使用できます。"],
+    ["今日の非堕落時間", "今日行ったすべての非堕落活動の合計時間です。目標を達成した後も計測は継続されます。"],
+    ["睡眠モード", "毎日午前0時になると、自動的に睡眠モードに切り替わります。", "睡眠モード中は堕落時間が加算されず、残り堕落時間も減りません。ただし、非堕落活動の計測は自由にON・OFFできます。", "睡眠モード中に計測した非堕落時間は、翌日（午前0時を迎えた日）の堕落可能時間に上乗せされます。例えば、午前0時から起床時刻までに2時間勉強した場合、その日の堕落可能時間が2時間増えます。", "設定した起床時刻（初期設定は午前9時）になると、睡眠モードが終了し、自動的に堕落時間の計測が開始されます。ただし、非堕落活動を計測中の場合は、その活動の計測が継続されます。"],
+    ["記録を間違えた場合", "履歴画面から活動内容や時間を修正できます。また、誤タップによる1分未満の活動は、原則として直前の活動に吸収されます。"]
+  ]},
+  "bank-page": {"title": "銀行", "sections": [["自由時間銀行とは", "その日に使わなかった堕落時間を貯蓄し、後日自由に使える仕組みです。非堕落活動を頑張った分だけ、将来の自由時間を増やせます。"], ["時間の貯蓄", "毎日午前0時に未使用の堕落時間が自動で貯蓄されます。例えば残り2時間なら銀行に2時間加算されます。貯蓄に有効期限や上限はありません。"], ["時間の引き出し", "銀行から時間を引き出すと、その日の堕落可能時間が増えます。使わなかった引き出し分は午前0時に自動で返金されます。"], ["堕落時間を使いすぎた場合", "超過分は銀行残高から差し引かれます。銀行残高の下限はマイナス10時間です。"], ["ランク凍結", "銀行の時間を使ってランクの変動を一時的に停止できます。旅行や体調不良などの日に活用できます。詳しくはランク画面の「？」をご覧ください。"], ["銀行の利用履歴", "貯蓄や引き出しなどの利用履歴を確認できます。"]]},
+  "graphs-page": {"title": "履歴", "sections": [["活動時間グラフ", "堕落時間や非堕落活動の時間をグラフで確認できます。", "日間・週間・月間を切り替えて生活習慣や活動時間の変化を振り返ることができます。", "グラフをタップすると各活動の時間や小項目ごとの内訳を確認できます。"], ["一日の活動タイムライン", "午前0時から24時までの活動を時系列で確認できます。活動ごとに色分けされています。", "睡眠中など、活動を計測していない時間帯は「記録なし」として扱われます。"], ["自由時間銀行の推移", "自由時間銀行の残高の変化をグラフで確認できます。"], ["活動記録一覧", "一日の活動内容・開始時刻・終了時刻・活動時間を確認できます。小項目も表示されます。"], ["活動記録の修正", "既存の活動記録を個別に修正する機能です。「修正」ボタンから活動内容や開始・終了時刻を変更できます。", "例えば9時から10時までの勉強を9時55分までに修正できます。短縮された時間は堕落または記録なしとして補完されます。"], ["活動記録の上書き", "任意の時間帯を指定し、その範囲の活動記録を別の活動に置き換える機能です。", "例えば9時から12時まで堕落として記録されていても、10時から11時までの1時間だけを勉強に変更できます。複数の活動にまたがる時間帯や記録のない時間帯にも使用できます。"], ["1分未満の活動について", "誤タップによる細かな記録を防ぐため、1分未満で終了した活動は原則として直前の活動に吸収されます。"], ["履歴修正時の注意点", "修正は活動時間やグラフなどの集計に反映されます。ただし確定済みの過去のRP・ランク・連続目標達成日数は変更されません。当日の修正はその日のRP計算に反映されます。"]]},
+  "friends-page": {"title": "フレンド", "sections": [["フレンド機能とは", "フレンドと非堕落時間やランクを競い合う機能です。お互いの頑張りを確認し、モチベーションの維持や生活習慣の改善に役立てましょう。"], ["フレンドの追加", "相手の固有のフレンドIDを入力して申請を送り、相手が承認するとフレンドになります。自分のIDは設定画面から確認できます。最大50人まで登録できます。"], ["非堕落時間ランキング", "非堕落時間の合計を競うランキングです。日間・週間・月間を切り替えて比較できます。同じ時間の場合は同順位になります。"], ["RPランキング", "現在のRPを基準に順位を競います。日間・週間・月間の区切りはありません。詳しい仕組みはランク画面の「？」をご覧ください。"], ["フレンドの活動状況", "現在の活動を確認できます。小項目を設定している場合は「勉強（数学）」などの詳しい活動内容も表示されます。"], ["情報の更新について", "アプリを開いている間は約5分ごとに情報が自動更新されます。閉じている間やオフライン中は最新情報が反映されない場合があります。最終同期から10分以上経過すると現在の活動状況は表示されなくなります。"], ["プライバシーについて", "設定画面から活動状況の公開・非公開を切り替えられます。非公開でも非堕落時間やRPのランキングには参加できます。自由時間銀行の残高や詳細な活動履歴は公開されません。"], ["フレンドの解除", "フレンド一覧から登録を解除できます。相手に通知されることはありません。"]]},
+  "rank-page": {"title": "ランク", "sections": [["ランクシステムとは", "日々の非堕落活動でRP（ランクポイント）を獲得し、より高いランクを目指すシステムです。すべてのユーザーはルーキーⅢ・0RPからスタートします。シーズンによるリセットはありません。"], ["ランクの種類", "ランクは8種類、合計22段階です。", "エリュシオン到達後もRPを獲得できます。"], ["RPの獲得方法", "一日の非堕落時間が長くなるほど、1時間あたりの獲得RPが増加します。各時間帯のRPは段階的に加算されます。"], ["ランク参加コスト", "毎日、所属ランクに応じたRPが差し引かれます。上位ランクほど参加コストが高くなります。"], ["ランク目標時間", "ランクごとに一日の非堕落目標時間が設定されています。ホーム画面の個人目標とは異なります。"], ["連続達成ボーナス", "ランク目標を連続達成すると追加RPを獲得できます。目標未達成の場合は連続達成日数が0日に戻ります。昇格・降格しても連続達成日数は引き継がれます。"], ["ランク凍結", "自由時間銀行の貯蓄を使って翌日分のランクを凍結できます。凍結中はRPの増減がなく、連続達成日数は維持されますが増加しません。", "最大5日間連続で利用でき、その後は3日間の通常ランク期間が必要です。途中解除や返金はできません。凍結中も通常の活動計測や貯蓄は行われます。"], ["最高到達ランク", "これまでの最高ランクと最高RPを確認できます。降格しても最高到達記録は保持されます。"], ["注意事項", "睡眠モード中の非堕落時間もRPの計算対象です。アプリを閉じていた場合は次回起動時に未確定のRPが処理されます。過去の履歴を修正しても確定済みのRP・ランク・連続達成日数は変更されません。"]]},
+  "settings-page": {title:"設定", body:"説明は準備中です。"}
+};
+
+function helpTable(section, headers, rows) {
+  const table=document.createElement('table'); table.className='help-table';
+  const head=table.createTHead().insertRow();
+  for(const value of headers){const th=document.createElement('th');th.textContent=value;head.append(th);}
+  const body=table.createTBody();
+  for(const row of rows){const tr=body.insertRow();for(const value of row)tr.insertCell().textContent=value;}
+  section.append(table);
+}
+function rankHelpDetails(section, heading){
+  const ranks=window.DarakuRank.ranks, groups=Array.from({length:8},(_,i)=>ranks.filter(r=>r.tier===i));
+  const name=g=>g[0].label.replace(/[ⅠⅡⅢ]$/,'');
+  const duration=m=>`${Math.floor(m/60)?Math.floor(m/60)+'時間':''}${m%60?m%60+'分':''}`;
+  if(heading==='ランクの種類'){
+    for(const g of groups){const card=document.createElement('div');card.className='help-rank-card';
+      const title=document.createElement('strong');title.textContent=name(g);card.append(title);
+      const row=document.createElement('div');row.className='help-rank-divisions';
+      for(const r of g){const cell=document.createElement('div');cell.className='help-rank-division';const badge=document.createElement('div');badge.className='help-rank-emblem';badge.innerHTML=window.darakuRankEmblem(r.minRP);const label=document.createElement('span');label.textContent=r.minRP.toLocaleString('ja-JP')+' RP'+(g.length===1?'以上':'');cell.append(badge,label);row.append(cell);}
+      card.append(row);section.append(card);}
+  }else if(heading==='RPの獲得方法'){
+    helpTable(section,['非堕落時間帯','1時間あたり'],[['0～3時間','+10 RP'],['3～5時間','+25 RP'],['5～8時間','+40 RP'],['8～12時間','+50 RP'],['12時間以降','+70 RP']]);
+    helpTable(section,['非堕落時間','基本獲得RP'],[3,5,8,10,12,16].map(h=>[h+'時間','+'+DarakuRank.earnedRP(h*3600000)+' RP']));
+  }else if(heading==='ランク参加コスト')helpTable(section,['ランク','Ⅲ','Ⅱ','Ⅰ'],groups.map(g=>[name(g),...g.map(r=>r.cost),...(g.length===1?['—','—']:[])]));
+  else if(heading==='ランク目標時間')helpTable(section,['ランク','目標時間'],groups.map(g=>[name(g),duration(g[0].goalMinutes)]));
+  else if(heading==='連続達成ボーナス')helpTable(section,['連続達成日数','ボーナス'],[['1日目','0 RP'],['2～7日目','+10 RP'],['8～14日目','+20 RP'],['15日目以降','+30 RP']]);
+  else if(heading==='ランク凍結')helpTable(section,['ランク','1日あたりの凍結費用'],groups.map(g=>[name(g),duration(g[0].freezeMinutes)]));
+}
+
+$("page-help").addEventListener("click",()=>{
+  const current = document.querySelector(".page.active");
+  const help = pageHelp[current?.id];
+  if (!help) return;
+  $("page-help-title").textContent = help.title + (help.sections ? "画面の使い方" : "の説明");
+  const content = $("page-help-content");
+  content.replaceChildren();
+  if (help.sections) {
+    for (const [heading, ...paragraphs] of help.sections) {
+      const section = document.createElement("section");
+      const h = document.createElement("h4"); h.textContent = heading; section.append(h);
+      for (const paragraph of paragraphs) {
+        const p = document.createElement("p"); p.textContent = paragraph; section.append(p);
+      }
+      if(current.id==="rank-page") rankHelpDetails(section,heading);
+      content.append(section);
+    }
+  } else { content.textContent = help.body; }
+  $("page-help-dialog").showModal();
+  content.scrollTop = 0;
+});
+$("page-help-close").addEventListener("click",()=>$("page-help-dialog").close());
+$("page-help-x").addEventListener("click",()=>$("page-help-dialog").close());
+$("page-help-dialog").addEventListener("click",event=>{
+  if(event.target!==event.currentTarget)return;
+  const r=event.currentTarget.getBoundingClientRect();
+  if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)event.currentTarget.close();
+});
+
 
 $("settings-form").addEventListener("submit",event=>{
   event.preventDefault();
@@ -501,6 +637,7 @@ render();setInterval(render,1000);document.addEventListener("visibilitychange",(
 // ---- 履歴と銀行のグラフ（外部ライブラリ不要） ----
 let chartKind="activity";
 let chartPeriod="day";
+let activityChartSelection=null;
 let graphReturnPage="history";
 const NS="http://www.w3.org/2000/svg";
 const chartHours=ms=>(ms/3600000).toFixed(1);
@@ -512,7 +649,7 @@ function showGraphs(kind,origin){
 $("bank-graph-button").addEventListener("click",()=>showGraphs("bank","bank"));
 
 document.querySelectorAll("[data-chart]").forEach(button=>button.addEventListener("click",()=>{chartKind=button.dataset.chart;renderGraphs();}));
-document.querySelectorAll("[data-period]:not(#f-ranking [data-period])").forEach(button=>button.addEventListener("click",()=>{chartPeriod=button.dataset.period;renderGraphs();}));
+document.querySelectorAll("[data-period]:not(#f-ranking [data-period])").forEach(button=>button.addEventListener("click",()=>{chartPeriod=button.dataset.period;activityChartSelection=null;renderGraphs();}));
 function renderGraphs(){
   document.querySelectorAll("[data-chart]").forEach(b=>b.classList.toggle("active",b.dataset.chart===chartKind));
   document.querySelectorAll("[data-period]:not(#f-ranking [data-period])").forEach(b=>b.classList.toggle("active",b.dataset.period===chartPeriod));
@@ -554,12 +691,12 @@ function renderTimelineChart(){
   const add=(seg)=>{
     if(!seg||!Number.isFinite(seg.start)||!Number.isFinite(seg.end))return;
     const a=Math.max(start,seg.start),b=Math.min(cap,seg.end);
-    if(b>a)segments.push({id:seg.id,start:a,end:b,generated:!!seg.generated,active:!!seg.active});
+    if(b>a)segments.push({id:seg.id,sub:seg.sub||null,start:a,end:b,generated:!!seg.generated,active:!!seg.active});
   };
   (day.sleepSegments||[]).forEach(add);
   (day.segments||[]).forEach(add);
-  if(!day.closed&&day.sleepActive)add({id:day.sleepActive.id,start:day.sleepActive.start,end:Math.min(now,wakeMs(selected)),active:true});
-  if(!day.closed&&now>=wakeMs(selected))add({id:day.activity,start:Math.max(day.activityStart,wakeMs(selected)),end:cap,active:true});
+  if(!day.closed&&day.sleepActive)add({id:day.sleepActive.id,sub:day.sleepActive.sub||null,start:day.sleepActive.start,end:Math.min(now,wakeMs(selected)),active:true});
+  if(!day.closed&&now>=wakeMs(selected))add({id:day.activity,sub:day.activitySub||null,start:Math.max(day.activityStart,wakeMs(selected)),end:cap,active:true});
   const known=[...new Set([...data.activities.map(a=>a.id),...segments.map(x=>x.id)])];
   const ids=known.filter(id=>id!=="堕落" && segments.some(x=>x.id===id));
   ids.push("堕落");
@@ -595,7 +732,7 @@ function renderTimelineRecords(segments,start,cap,day){
   const root=$("timeline-records");const list=[];let cursor=start;
   for(const seg of segments.slice().sort((a,b)=>a.start-b.start)){if(seg.start>cursor)list.push({id:null,start:cursor,end:seg.start});list.push(seg);cursor=Math.max(cursor,seg.end);}
   if(cursor<cap)list.push({id:null,start:cursor,end:cap,active:true});
-  const signature=JSON.stringify([day.key,list.map(x=>[x.id,Math.floor(x.start/1000),Math.floor(x.end/60000),x.generated,x.active]),canEdit()]);
+  const signature=JSON.stringify([day.key,list.map(x=>[x.id,x.sub,activityLabel(x.id,x.sub),Math.floor(x.start/1000),Math.floor(x.end/60000),x.generated,x.active]),canEdit()]);
   if(root.dataset.signature===signature)return;root.dataset.signature=signature;root.replaceChildren();
   const clock=ms=>ms===midnightMs(day.key)?"24:00":new Date(ms).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit",hour12:false});
   const duration=ms=>{const m=Math.floor(ms/60000);return m<1?"1分未満":(m>=60?Math.floor(m/60)+"時間":"")+(m%60||m<60?m%60+"分":"");};
@@ -603,7 +740,7 @@ function renderTimelineRecords(segments,start,cap,day){
     const a=activityById(seg.id),row=document.createElement("div");row.className="card timeline-record";
     row.style.setProperty("--record-color",seg.id===null?"#94a3b8":seg.id==="堕落"?"#f87171":safeColor(a?.color));
     const info=document.createElement("div");info.className="timeline-record-info";
-    const title=graphText("b","timeline-record-name",a?.name||seg.id||"記録なし");
+    const title=graphText("b","timeline-record-name",activityLabel(seg.id,seg.sub));
     if(seg.generated&&seg.id==="堕落")title.append(graphText("span","timeline-generated","修正により生成"));
     if(seg.active)title.append(graphText("span","timeline-active","計測中"));
     info.append(title,graphText("div","timeline-record-clock",clock(seg.start)+" 〜 "+clock(seg.end)),graphText("small","hint",duration(seg.end-seg.start)));
@@ -614,7 +751,8 @@ $("timeline-date").addEventListener("change",()=>{$("history-list").hidden=true;
 $("timeline-zoom").addEventListener("change",renderTimelineChart);
 $("range-edit").onclick=()=>{if(canEdit())renderHistory();};
 function renderActivityChart(){
-  const root=$("activity-chart"),legend=$("activity-legend"),summary=$("activity-chart-summary");
+  const root=$("activity-chart"),legend=$("activity-legend"),summary=$("activity-chart-summary"),detail=$("activity-chart-detail");
+  detail.hidden=true;
   root.replaceChildren();legend.replaceChildren();summary.replaceChildren();
   const days=chartDays();
   if(!days.length){root.appendChild(graphText("p","chart-empty","活動記録はまだありません"));return;}
@@ -638,10 +776,33 @@ function renderActivityChart(){
     ids.forEach(id=>{
       const amount=item.totals[id]||0;
       if(amount<=0)return;
-      const part=graphText("div","bar-part","");
+      const part=graphText("button","bar-part","");
+      part.type="button";
       part.style.height=`${amount/max*175}px`;
       part.style.backgroundColor=colors.get(id)||"#64748b";
-      part.title=`${names.get(id)||id}: ${format(amount)}`;
+      part.setAttribute("aria-label",`${item.key} ${names.get(id)||id}: ${format(amount)}`);
+      const selected=activityChartSelection?.key===item.key&&activityChartSelection?.id===id;
+      const showDetail=()=>{
+        const periodLabel=chartPeriod==="week"?item.key+"〜（週間）":item.key;
+        const value=graphText("strong","",`${names.get(id)||id}：${format(amount)}`);
+        value.style.color=colors.get(id)||"#64748b";
+        detail.replaceChildren(graphText("span","",periodLabel),value);
+        const breakdown=new Map();const now=Date.now();
+        for(const d of data.days.filter(d=>groupKey(d.key,chartPeriod)===item.key)){
+          const add=(seg)=>{if(!seg||seg.id!==id)return;const n=Math.max(0,Math.min(seg.end,now)-seg.start);const label=subName(id,seg.sub)||"指定なし";breakdown.set(label,(breakdown.get(label)||0)+n);};
+          for(const seg of [...(d.segments||[]),...(d.sleepSegments||[]),historyLiveSegment(d,false,now),historyLiveSegment(d,true,now)])add(seg);
+          if(d.totals[id])breakdown.set("指定なし",(breakdown.get("指定なし")||0)+d.totals[id]);
+        }
+        if(id!=="堕落"&&[...breakdown.keys()].some(n=>n!=="指定なし"))for(const [n,v] of breakdown){const line=graphText("div","",`${n}：${format(v)}`);line.style.color=colors.get(id)||"#64748b";detail.append(line);}
+        detail.hidden=false;
+      };
+      part.setAttribute("aria-pressed",String(selected));
+      if(selected)showDetail();
+      part.addEventListener("click",()=>{
+        activityChartSelection={key:item.key,id};
+        root.querySelectorAll(".bar-part").forEach(b=>b.setAttribute("aria-pressed",String(b===part)));
+        showDetail();
+      });
       track.appendChild(part);
     });
     col.appendChild(track);

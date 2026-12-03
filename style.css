@@ -590,3 +590,118 @@ button {
 .timeline-record button:disabled{opacity:.45;}
 .timeline-generated,.timeline-active{font-size:11px;font-weight:500;color:#fbbf24;}
 .timeline-active{color:#34d399;}
+
+/* Compact shared header and contextual help */
+.header { justify-content:flex-end; gap:12px; margin-bottom:12px; }
+.header #page-help { width:44px; height:44px; display:grid; place-items:center; padding:0; color:#9ca3af; font-size:0; }
+.header #page-help::before { content:"?"; display:grid; place-items:center; width:27px; height:27px; border:1.5px solid currentColor; border-radius:50%; font-size:18px; line-height:1; }
+.header #settings { min-width:44px; min-height:44px; padding:0; }
+#home-page .timer { margin:24px 0 30px; }
+#bank-page .balance-box { padding:8px 0 18px; }
+#graphs-page > .chart-tabs { margin-top:4px; }
+.friend-meta { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin:4px 0 12px; color:#9ca3af; font-size:12px; }
+.friend-meta #friend-status { margin:0; font-size:12px; overflow-wrap:anywhere; min-width:0; }
+#page-help-dialog { width:min(360px,calc(100% - 32px)); }
+#page-help-dialog::backdrop { background:rgba(0,0,0,.65); }
+#page-help-title { margin-top:0; }
+#page-help-close { width:100%; min-height:44px; }
+
+/* Equal header hit areas and centered vector icons. */
+.header { align-items:center; gap:8px; }
+.header #page-help,.header #settings { display:flex; align-items:center; justify-content:center; flex:0 0 44px; width:44px; height:44px; min-width:44px; min-height:44px; margin:0; padding:0; line-height:1; color:#cbd5e1; }
+.header #page-help::before { width:24px; height:24px; box-sizing:border-box; font-size:16px; }
+.header #settings svg { display:block; flex:none; }
+.chart-column .bar-part { display:block; flex-shrink:0; padding:0; border:0; border-radius:0; appearance:none; -webkit-appearance:none; touch-action:manipulation; }
+.chart-column .bar-part[aria-pressed="true"] { box-shadow:inset 0 0 0 2px #fff; }
+.activity-chart-detail { background:#111827; border:1px solid #475569; border-radius:10px; padding:10px 12px; margin:8px 0; display:flex; flex-direction:column; gap:5px; font-size:13px; }
+.activity-chart-detail[hidden] { display:none; }
+.activity-chart-detail span { color:#94a3b8; }
+
+/* Place contextual help opposite settings. */
+.header { justify-content:space-between; }
+
+/* Compact settings accordions */
+.header #page-help::before{width:20px;height:20px;font-size:13px;border-width:1.2px;}
+.header #page-help{color:#94a3b8;}
+#settings-page{padding:0 2px;}
+#settings-page .settings-heading .page-title{margin:4px 0 16px;font-size:22px;}
+.settings-group{background:#1d2836;border:1px solid #334155;border-radius:15px;margin:0 0 14px;min-width:0;}
+.settings-group>summary,.activity-fold>summary{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none;padding:15px 12px;min-height:54px;}
+.settings-group summary::-webkit-details-marker,.activity-fold summary::-webkit-details-marker{display:none;}
+.settings-group>summary::after,.activity-fold>summary::after{content:"";width:8px;height:8px;border-right:2px solid #94a3b8;border-bottom:2px solid #94a3b8;transform:rotate(45deg);margin-left:auto;flex:none;}
+.settings-group[open]>summary::after,.activity-fold[open]>summary::after{transform:rotate(225deg);}
+.settings-symbol{color:#94a3b8;font-size:22px;width:24px;text-align:center;flex:none;}
+.settings-summary-text{display:grid;gap:5px;min-width:0;}
+.settings-summary-text strong{font-size:15px;}.settings-summary-text small{font-size:11px;color:#94a3b8;}
+.settings-group-body{border-top:1px solid #334155;padding:14px 12px;min-width:0;}
+#settings-page .settings-group-body>.card,#settings-page .backup-card{background:transparent;padding:0;margin:0;border:0;}
+#cloud-panel>h3,#friend-profile>h3,.activity-settings>.section-title,#backup-title,#add-activity-form>h3{display:none;}
+#settings-page .activity-settings,#settings-page .backup-settings{margin:0;}
+#settings-page #cloud-login[hidden]{display:none!important;}
+#settings-page .goal-inputs{gap:6px;flex-wrap:wrap;}
+#settings-page .goal-inputs input{width:60px;}
+#settings-page .activity-fold{background:#111927;border:1px solid #334155;border-radius:11px;min-width:0;}
+#settings-page .activity-fold>summary{padding:10px;gap:9px;}
+.activity-swatch{width:34px;height:34px;display:grid;place-items:center;border-radius:8px;flex:none;}
+.activity-edit-label{margin-left:auto;color:#94a3b8;font-size:12px;}
+#settings-page .activity-fold .editor-form{background:transparent;margin:0;padding:12px;border-top:1px solid #334155;border-radius:0;}
+#settings-page .editor-form label{flex-wrap:wrap;}
+#settings-page .editor-form input:not([type=color]){min-width:0;}
+#settings-page .editor-actions .delete-activity{background:transparent;color:#f87171;border:1px solid #7f1d1d;}
+#settings-page .add-activity-fold{margin-top:12px;}
+#settings-page .add-activity-fold>summary{color:#34d399;justify-content:center;}
+#settings-page .settings-note{font-size:12px;line-height:1.6;}
+
+/* Align edit labels next to the disclosure arrow. */
+#settings-page .activity-fold>summary>strong{flex:1;min-width:0;overflow-wrap:anywhere;}
+#settings-page .activity-fold>summary>.activity-edit-label{margin-left:0;flex:none;white-space:nowrap;}
+#settings-page .activity-fold>summary:has(>.activity-edit-label)::after{margin-left:4px;}
+
+.sub-dialog {width:min(420px,calc(100% - 32px));max-height:80dvh;overflow:auto;background:#1e293b;color:#f1f5f9;border:1px solid #475569;border-radius:16px;padding:18px;}
+.sub-dialog::backdrop{background:rgba(0,0,0,.7)}
+.sub-choices,.sub-editor{display:grid;gap:8px;margin:10px 0;}
+.sub-choices button,.sub-dialog>button{width:100%;min-height:44px;}
+.sub-edit-row{display:flex;gap:6px;align-items:center;}
+.sub-edit-row input{min-width:0;flex:1;width:0;}
+.sub-edit-row button{flex:none;padding:8px;}
+.activity-name{overflow-wrap:anywhere;}
+
+/* Sub-item settings: match the existing dark theme. */
+#settings-page .sub-editor{margin:0 10px 12px;padding:12px;background:#1d2836;border-radius:12px;gap:8px;}
+#settings-page .sub-editor h3{font-size:15px;margin:0 0 6px;}
+.sub-editor .sub-edit-row{background:#111927;border-radius:9px;padding:5px 6px 5px 10px;gap:5px;min-width:0;}
+.sub-item-name{flex:1;min-width:0;overflow-wrap:anywhere;border-left:3px solid var(--sub-color);padding-left:9px;font-size:14px;}
+.sub-editor .sub-icon-button{appearance:none;-webkit-appearance:none;display:grid;place-items:center;width:44px;height:44px;padding:0;background:transparent;border:0;border-radius:8px;color:#94a3b8;cursor:pointer;}
+.sub-icon-button svg{width:19px;height:19px;}
+.sub-editor .sub-delete{color:#f87171;}
+.sub-editor .sub-add-row{background:transparent;padding:4px 0 0;}
+.sub-add-row input{appearance:none;background:#111927;color:#f1f5f9;border:1px solid #475569;border-radius:9px;padding:10px;min-height:44px;font:inherit;font-size:16px;box-sizing:border-box;}
+.sub-add-row input::placeholder{color:#94a3b8;}
+.sub-add-row button{appearance:none;background:#047857;color:white;border:0;border-radius:9px;min-height:44px;padding:8px 12px;font:inherit;font-size:14px;white-space:nowrap;}
+.activity-name{max-width:100%;overflow-wrap:anywhere;word-break:normal;text-align:center;}
+
+/* Home activity label: genre and subitem on separate lines. */
+.activity-name{display:block;line-height:1.3;}
+.activity-sub-name{display:block;font-size:.85em;font-weight:500;overflow-wrap:anywhere;}
+.activities{grid-auto-rows:1fr;}
+
+/* Contextual help: fixed header/footer and scrollable explanation. */
+#page-help-dialog{width:min(440px,calc(100% - 32px));max-width:none;max-height:85vh;max-height:85dvh;margin:auto;padding:18px;background:#111927;color:#e2e8f0;overflow:hidden;}
+#page-help-dialog[open]{display:flex;flex-direction:column;gap:12px;}
+.page-help-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;}
+#page-help-title{margin:0;font-size:18px;line-height:1.4;}
+#page-help-x{background:transparent;color:#94a3b8;font-size:25px;line-height:1;width:44px;height:44px;padding:0;flex-shrink:0;}
+#page-help-content{overflow-y:auto;min-height:0;overscroll-behavior:contain;font-size:14px;line-height:1.8;}
+#page-help-content section{border-top:1px solid #334155;padding:14px 0;}
+#page-help-content h4{margin:0 0 8px;color:#34d399;font-size:15px;}
+#page-help-content p{margin:0 0 8px;}
+#page-help-content p:last-child{margin-bottom:0;}
+#page-help-close{flex-shrink:0;}
+
+/* Compact help modal, including mobile safe-area margins. */
+#page-help-dialog{box-sizing:border-box;width:min(390px,calc(100% - 32px));max-width:calc(100% - 32px);max-height:min(720px,calc(100vh - 64px));max-height:min(720px,calc(100dvh - max(32px,env(safe-area-inset-top)) - max(32px,env(safe-area-inset-bottom))));padding:14px;}
+#page-help-content{flex:1 1 auto;min-width:0;overflow-x:hidden;overflow-wrap:anywhere;scrollbar-width:thin;scrollbar-color:#475569 #111927;-webkit-overflow-scrolling:touch;}
+#page-help-content::-webkit-scrollbar{width:5px;}#page-help-content::-webkit-scrollbar-track{background:#111927;}#page-help-content::-webkit-scrollbar-thumb{background:#475569;border-radius:8px;}
+.help-table{width:100%;border-collapse:collapse;font-size:12px;margin:10px 0;table-layout:auto;line-height:1.5;}
+.help-table th,.help-table td{padding:7px 4px;border-bottom:1px solid #334155;text-align:right;}.help-table th:first-child,.help-table td:first-child{text-align:left;}.help-table th{color:#94a3b8;}
+.help-rank-card{background:#1c2735;border-radius:10px;padding:10px;margin:8px 0;}.help-rank-divisions{display:flex;gap:4px;justify-content:center;}.help-rank-division{flex:1;min-width:0;text-align:center;font-size:12px;}.help-rank-emblem svg{display:block;width:100%;height:74px;margin:auto;}.help-rank-division:only-child .help-rank-emblem svg{height:100px;}
