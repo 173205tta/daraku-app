@@ -162,7 +162,20 @@ function recalculateFrom(index){
   day.closingBank=finalBalance;
   }
 }
-function rankState(){return data.rankState||{rp:0,streak:0,peak:0,startDate:nextDay(dayKey(new Date())),lastDate:null};}
+function initialRankState(key){return {rp:0,streak:0,peak:0,startDate:key,lastDate:null,firstDayIncluded:true};}
+function rankState(){return data.rankState||initialRankState(dayKey(new Date()));}
+// 旧仕様で未精算の導入初日だけを復元する。確定済みRPは変更しない。
+function migrateRankFirstDay(){
+ const r=data.rankState;
+ if(!r||r.firstDayIncluded===true)return false;
+ if(r.lastDate===null&&r.rp===0&&r.peak===0&&r.streak===0){
+   const prev=dateFromKey(r.startDate);prev.setDate(prev.getDate()-1);
+   const key=dayKey(prev),day=data.days.find(d=>d.key===key);
+   if(day){r.startDate=key;if(day.closed)settleRank(day);}
+ }
+ data.rankState.firstDayIncluded=true;
+ return true;
+}
 window.darakuRankState=()=>({...rankState()});
 function settleRank(day){
  const end=midnightMs(day.key);
@@ -182,7 +195,8 @@ function synchronize(now=new Date()) {
     day.transactions.push({label:"銀行下限移行",amount:credit,at:+now});
     changed=true;
   }
-  if(!data.rankState){data.rankState=rankState();changed=true;}
+  if(!data.rankState){data.rankState=initialRankState(key);changed=true;}
+  if(migrateRankFirstDay())changed=true;
   while(day.key<key) {
     settle(day);
     settleRank(day);
@@ -1013,6 +1027,6 @@ window.darakuCloudBridge = Object.freeze({
   snapshot(){ return structuredClone(data); },
   advance(){ if(canEdit()) synchronize(); },
   validate(backup){ return structuredClone(validateBackup(backup)); },
-  fresh(config){ const now=Date.now(),key=dayKey(new Date(now)); const {wakeMinutes,goalMinutes,firstBudgetMinutes}=config; const wake=dateFromKey(key);wake.setHours(0,wakeMinutes,0,0); const max=Math.max(0,Math.floor((midnightMs(key)-Math.max(now,+wake))/60000)); if(firstBudgetMinutes>max)throw Error("初日の残り時間が変わりました。再設定してください。"); return {settings:{wakeMinutes,goalMinutes},activities:structuredClone(DEFAULT_ACTIVITIES),days:[{key,openingBank:0,activity:"堕落",activityStart:Math.max(now,+wake),wakeMinutes,goalMinutes,firstBudgetMinutes,totals:emptyTotals(),manualWithdrawn:0,transactions:[],closed:false,segments:[],sleepSegments:[],sleepActive:null}]}; },
+  fresh(config){ const now=Date.now(),key=dayKey(new Date(now)); const {wakeMinutes,goalMinutes,firstBudgetMinutes}=config; const wake=dateFromKey(key);wake.setHours(0,wakeMinutes,0,0); const max=Math.max(0,Math.floor((midnightMs(key)-Math.max(now,+wake))/60000)); if(firstBudgetMinutes>max)throw Error("初日の残り時間が変わりました。再設定してください。"); return {rankState:initialRankState(key),settings:{wakeMinutes,goalMinutes},activities:structuredClone(DEFAULT_ACTIVITIES),days:[{key,openingBank:0,activity:"堕落",activityStart:Math.max(now,+wake),wakeMinutes,goalMinutes,firstBudgetMinutes,totals:emptyTotals(),manualWithdrawn:0,transactions:[],closed:false,segments:[],sleepSegments:[],sleepActive:null}]}; },
   apply(backup){ const next=validateBackup(backup); const old=JSON.stringify(data); localStorage.setItem(KEY+"_before_cloud",old); localStorage.setItem(KEY,JSON.stringify(next)); data=structuredClone(next);  if($("settings-page").classList.contains("active")){const w=data.settings.wakeMinutes; $("wake-time").value=`${String(Math.floor(w/60)).padStart(2,"0")}:${String(w%60).padStart(2,"0")}`; $("goal-hours").value=Math.floor(data.settings.goalMinutes/60); $("goal-minutes").value=data.settings.goalMinutes%60; renderActivityEditor();} render(); }
 });
