@@ -1,11 +1,12 @@
+
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function notDeleting(u) { return !exists(/databases/$(database)/documents/accountDeletionV1/$(u)); }
-    match /accountDeletionV1/{u} { allow read, write: if false; }
+
     match /darakuSyncV1/{uid} {
-      allow get: if request.auth != null && request.auth.uid == uid && notDeleting(uid);
+      allow get: if request.auth != null && request.auth.uid == uid;
       allow list: if false;
+
       allow create: if request.auth != null
         && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['ownerUid', 'format', 'revision', 'backup', 'createdAt'])
@@ -16,6 +17,7 @@ service cloud.firestore {
         && request.resource.data.backup.format == 'daraku-countdown-backup'
         && request.resource.data.backup.version == 1
         && request.resource.data.backup.data is map;
+
       allow update: if request.auth != null
         && request.auth.uid == uid
         && resource.data.ownerUid == uid
@@ -31,30 +33,39 @@ service cloud.firestore {
         && request.resource.data.backup.format == 'daraku-countdown-backup'
         && request.resource.data.backup.version == 1
         && request.resource.data.backup.data is map;
+
       allow delete: if false;
     }
+
     match /darakuSyncTestV1/{uid} {
-      allow get: if request.auth != null && request.auth.uid == uid && notDeleting(uid);
+      allow get: if request.auth != null && request.auth.uid == uid;
       allow list, delete: if false;
+
       function valid() {
         return request.auth != null
-          && request.auth.uid == uid && notDeleting(uid)
+          && request.auth.uid == uid
           && request.resource.data.keys().hasOnly(['ownerUid', 'revision', 'value'])
           && request.resource.data.ownerUid == uid
           && request.resource.data.revision is int
           && request.resource.data.value is string
           && request.resource.data.value.size() <= 100;
       }
-      allow create: if valid() && request.resource.data.revision == 1;
-      allow update: if valid() && resource.data.ownerUid == uid
+
+      allow create: if valid()
+        && request.resource.data.revision == 1;
+
+      allow update: if valid()
+        && resource.data.ownerUid == uid
         && request.resource.data.revision == resource.data.revision + 1;
     }
+
     match /darakuAppTestV1/{uid} {
-      allow get: if request.auth != null && request.auth.uid == uid && notDeleting(uid);
+      allow get: if request.auth != null && request.auth.uid == uid;
       allow list, delete: if false;
+
       function validB() {
         return request.auth != null
-          && request.auth.uid == uid && notDeleting(uid)
+          && request.auth.uid == uid
           && request.resource.data.keys().hasOnly(['ownerUid', 'revision', 'backup'])
           && request.resource.data.ownerUid == uid
           && request.resource.data.revision is int
@@ -63,63 +74,299 @@ service cloud.firestore {
           && request.resource.data.backup.version == 1
           && request.resource.data.backup.data is map;
       }
-      allow create: if validB() && request.resource.data.revision == 1;
-      allow update: if validB() && resource.data.ownerUid == uid
+
+      allow create: if validB()
+        && request.resource.data.revision == 1;
+
+      allow update: if validB()
+        && resource.data.ownerUid == uid
         && request.resource.data.revision == resource.data.revision + 1;
     }
-    // Friend feature - initial integration
-function friendSigned() { return request.auth != null && notDeleting(request.auth.uid); }
-function friendOwn(u) { return friendSigned() && request.auth.uid == u; }
-function activePair(id) { return exists(/databases/$(database)/documents/friendRelationsV1/$(id)) && get(/databases/$(database)/documents/friendRelationsV1/$(id)).data.state in ['pending','accepted']; }
-function acceptedPair(id) { return exists(/databases/$(database)/documents/friendRelationsV1/$(id)) && get(/databases/$(database)/documents/friendRelationsV1/$(id)).data.state == 'accepted'; }
-function isFriend(u) { return friendSigned() && (acceptedPair(request.auth.uid + '_' + u) || acceptedPair(u + '_' + request.auth.uid)); }
-match /friendProfilesV1/{u} {
- allow get: if friendOwn(u) || (friendSigned() && (activePair(request.auth.uid + '_' + u) || activePair(u + '_' + request.auth.uid)));
- allow create, update: if friendOwn(u) && request.resource.data.keys().hasOnly(['friendId','name','public']) && request.resource.data.friendId is string && request.resource.data.friendId.matches('^[A-F0-9]{16}$') && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 24 && request.resource.data.public is bool && (resource == null || request.resource.data.friendId == resource.data.friendId) && getAfter(/databases/$(database)/documents/friendIdsV1/$(request.resource.data.friendId)).data.uid == u;
-}
-match /friendIdsV1/{id} {
- allow get: if friendSigned();
- allow create, update: if friendSigned() && request.resource.data.keys().hasOnly(['uid','name']) && request.resource.data.uid == request.auth.uid && (resource == null || resource.data.uid == request.auth.uid) && getAfter(/databases/$(database)/documents/friendProfilesV1/$(request.auth.uid)).data.friendId == id && getAfter(/databases/$(database)/documents/friendProfilesV1/$(request.auth.uid)).data.name == request.resource.data.name;
-}
-match /friendRelationsV1/{id} {
- function validPair() { let d = request.resource.data; return d.keys().hasOnly(['sender','receiver','members','state','seen']) && d.sender is string && d.receiver is string && d.sender != d.receiver && d.members is list && d.members.size() == 2 && d.sender in d.members && d.receiver in d.members && (id == d.sender + '_' + d.receiver || id == d.receiver + '_' + d.sender) && d.seen is bool; }
- function newRequest() { let d = request.resource.data; let reverse = id == d.sender + '_' + d.receiver ? d.receiver + '_' + d.sender : d.sender + '_' + d.receiver; return validPair() && notDeleting(d.receiver) && !existsAfter(/databases/$(database)/documents/friendRelationsV1/$(reverse)) && request.resource.data.sender == request.auth.uid && request.resource.data.state == 'pending' && request.resource.data.seen == false && exists(/databases/$(database)/documents/friendProfilesV1/$(request.resource.data.receiver)); }
- allow get: if friendSigned() && (resource == null || request.auth.uid in resource.data.members);
- allow list: if friendSigned() && request.auth.uid in resource.data.members;
- allow create: if friendSigned() && newRequest();
- allow update: if friendSigned() && request.auth.uid in resource.data.members && ((resource.data.state == 'removed' && newRequest()) || (validPair() && notDeleting(resource.data.sender) && notDeleting(resource.data.receiver) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','seen']) && ((resource.data.state == 'pending' && request.resource.data.state == 'accepted' && request.auth.uid == resource.data.receiver && !request.resource.data.seen) || (resource.data.state in ['pending','accepted'] && request.resource.data.state == 'removed') || (resource.data.state == 'accepted' && request.resource.data.state == 'accepted' && request.auth.uid == resource.data.sender && request.resource.data.seen))));
-}
-function validDateKey(v) { return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
-function validDuration(v, limit) { return v is number && v >= 0 && v <= limit; }
-function validCategories(m, total) {
- return m is map && m.keys().hasOnly(['勉強','筋トレ','仕事'])
- && validDuration(m.get('勉強',0), total)
- && validDuration(m.get('筋トレ',0), total)
- && validDuration(m.get('仕事',0), total)
- && m.get('勉強',0) + m.get('筋トレ',0) + m.get('仕事',0) <= total;
-}
-function validPublicRank(r) {
- return r is map && r.keys().hasAll(['rp','peak','streak','frozen']) && r.keys().hasOnly(['rp','peak','streak','frozen'])
- && r.rp is int && r.rp >= 0 && r.rp <= 9007199254740991
- && r.peak is int && r.peak >= r.rp && r.peak <= 9007199254740991
- && r.streak is int && r.streak >= 0 && r.streak <= 9007199254740991 && r.frozen is bool;
-}
-function validStats(d) {
- return validDateKey(d.today) && validDateKey(d.week) && validDateKey(d.month)
- && d.sums is map && d.sums.keys().hasOnly(['today','week','month'])
- && validDuration(d.sums.today,86400000) && validDuration(d.sums.week,604800000) && validDuration(d.sums.month,2678400000)
- && d.categories is map && d.categories.keys().hasOnly(['today','week','month'])
- && (!d.keys().hasAny(['rank']) || validPublicRank(d.rank))
- && validCategories(d.categories.today,d.sums.today) && validCategories(d.categories.week,d.sums.week) && validCategories(d.categories.month,d.sums.month);
-}
-match /friendStatsV1/{u} {
- allow get: if friendOwn(u) || isFriend(u);
- allow create, update: if friendOwn(u) && request.resource.data.keys().hasOnly(['today','week','month','sums','categories','updatedAt','rank']) && request.resource.data.updatedAt == request.time && validStats(request.resource.data);
-}
-match /friendActivityV1/{u} {
- allow get: if friendOwn(u) || (isFriend(u) && get(/databases/$(database)/documents/friendProfilesV1/$(u)).data.public == true);
- allow create, update: if friendOwn(u) && request.resource.data.keys().hasOnly(['activity','start','updatedAt']) && request.resource.data.activity is string && request.resource.data.start is number && request.resource.data.start >= 0 && request.resource.data.start <= request.time.toMillis() + 300000 && request.resource.data.updatedAt == request.time;
-}
+
+    // ========================================
+    // フレンド機能
+    // ========================================
+
+    function friendSigned() {
+      return request.auth != null;
+    }
+
+    function friendOwn(u) {
+      return friendSigned() && request.auth.uid == u;
+    }
+
+    function activePair(id) {
+      return exists(/databases/$(database)/documents/friendRelationsV1/$(id))
+        && get(/databases/$(database)/documents/friendRelationsV1/$(id)).data.state in ['pending','accepted'];
+    }
+
+    function acceptedPair(id) {
+      return exists(/databases/$(database)/documents/friendRelationsV1/$(id))
+        && get(/databases/$(database)/documents/friendRelationsV1/$(id)).data.state == 'accepted';
+    }
+
+    function isFriend(u) {
+      return friendSigned()
+        && (
+          acceptedPair(request.auth.uid + '_' + u)
+          || acceptedPair(u + '_' + request.auth.uid)
+        );
+    }
+
+    match /friendProfilesV1/{u} {
+
+      allow get: if friendOwn(u)
+        || (
+          friendSigned()
+          && (
+            activePair(request.auth.uid + '_' + u)
+            || activePair(u + '_' + request.auth.uid)
+          )
+        );
+
+      allow create, update: if friendOwn(u)
+        && request.resource.data.keys().hasOnly(['friendId','name','public'])
+        && request.resource.data.friendId is string
+        && request.resource.data.friendId.matches('^[A-F0-9]{16}$')
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 24
+        && request.resource.data.public is bool
+        && (
+          resource == null
+          || request.resource.data.friendId == resource.data.friendId
+        )
+        && getAfter(/databases/$(database)/documents/friendIdsV1/$(request.resource.data.friendId)).data.uid == u;
+    }
+
+    match /friendIdsV1/{id} {
+
+      allow get: if friendSigned();
+
+      allow create, update: if friendSigned()
+        && request.resource.data.keys().hasOnly(['uid','name'])
+        && request.resource.data.uid == request.auth.uid
+        && (
+          resource == null
+          || resource.data.uid == request.auth.uid
+        )
+        && getAfter(/databases/$(database)/documents/friendProfilesV1/$(request.auth.uid)).data.friendId == id
+        && getAfter(/databases/$(database)/documents/friendProfilesV1/$(request.auth.uid)).data.name == request.resource.data.name;
+    }
+
+    match /friendRelationsV1/{id} {
+
+      function validPair() {
+        let d = request.resource.data;
+
+        return d.keys().hasOnly(['sender','receiver','members','state','seen'])
+          && d.sender is string
+          && d.receiver is string
+          && d.sender != d.receiver
+          && d.members is list
+          && d.members.size() == 2
+          && d.sender in d.members
+          && d.receiver in d.members
+          && (
+            id == d.sender + '_' + d.receiver
+            || id == d.receiver + '_' + d.sender
+          )
+          && d.seen is bool;
+      }
+
+      function newRequest() {
+        let d = request.resource.data;
+
+        let reverse = id == d.sender + '_' + d.receiver
+          ? d.receiver + '_' + d.sender
+          : d.sender + '_' + d.receiver;
+
+        return validPair()
+          && !existsAfter(/databases/$(database)/documents/friendRelationsV1/$(reverse))
+          && request.resource.data.sender == request.auth.uid
+          && request.resource.data.state == 'pending'
+          && request.resource.data.seen == false
+          && exists(/databases/$(database)/documents/friendProfilesV1/$(request.resource.data.receiver));
+      }
+
+      allow get: if friendSigned()
+        && (
+          resource == null
+          || request.auth.uid in resource.data.members
+        );
+
+      allow list: if friendSigned()
+        && request.auth.uid in resource.data.members;
+
+      allow create: if friendSigned()
+        && newRequest();
+
+      allow update: if friendSigned()
+        && request.auth.uid in resource.data.members
+        && (
+          (
+            resource.data.state == 'removed'
+            && newRequest()
+          )
+          || (
+            validPair()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','seen'])
+            && (
+              (
+                resource.data.state == 'pending'
+                && request.resource.data.state == 'accepted'
+                && request.auth.uid == resource.data.receiver
+                && !request.resource.data.seen
+              )
+              || (
+                resource.data.state in ['pending','accepted']
+                && request.resource.data.state == 'removed'
+              )
+              || (
+                resource.data.state == 'accepted'
+                && request.resource.data.state == 'accepted'
+                && request.auth.uid == resource.data.sender
+                && request.resource.data.seen
+              )
+            )
+          )
+        );
+    }
+
+    // ========================================
+    // 非堕落時間・ランキング
+    // ========================================
+
+    function validDateKey(v) {
+      return v is string
+        && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function validDuration(v, limit) {
+      return v is number
+        && v >= 0
+        && v <= limit;
+    }
+
+    function validCategories(m, total) {
+      return m is map
+        && m.keys().hasOnly(['勉強','筋トレ','仕事'])
+        && validDuration(m.get('勉強',0), total)
+        && validDuration(m.get('筋トレ',0), total)
+        && validDuration(m.get('仕事',0), total)
+        && m.get('勉強',0)
+          + m.get('筋トレ',0)
+          + m.get('仕事',0) <= total;
+    }
+
+    // ========================================
+    // Stage 6：公開ランク情報
+    // ========================================
+
+    function validPublicRank(r) {
+      return r is map
+        && r.keys().hasAll(['rp','peak','streak','frozen'])
+        && r.keys().hasOnly(['rp','peak','streak','frozen'])
+        && r.rp is int
+        && r.rp >= 0
+        && r.rp <= 9007199254740991
+        && r.peak is int
+        && r.peak >= r.rp
+        && r.peak <= 9007199254740991
+        && r.streak is int
+        && r.streak >= 0
+        && r.streak <= 9007199254740991
+        && r.frozen is bool;
+    }
+
+    function validStats(d) {
+      return validDateKey(d.today)
+        && validDateKey(d.week)
+        && validDateKey(d.month)
+
+        && d.sums is map
+        && d.sums.keys().hasOnly(['today','week','month'])
+
+        && validDuration(d.sums.today,86400000)
+        && validDuration(d.sums.week,604800000)
+        && validDuration(d.sums.month,2678400000)
+
+        && d.categories is map
+        && d.categories.keys().hasOnly(['today','week','month'])
+
+        && (
+          !d.keys().hasAny(['rank'])
+          || validPublicRank(d.rank)
+        )
+
+        && (!d.keys().hasAny(['goalMinutes'])
+          || (d.goalMinutes is int && d.goalMinutes >= 0 && d.goalMinutes <= 1440))
+
+        && validCategories(d.categories.today,d.sums.today)
+        && validCategories(d.categories.week,d.sums.week)
+        && validCategories(d.categories.month,d.sums.month);
+    }
+
+    match /friendStatsV1/{u} {
+
+      allow get: if friendOwn(u) || isFriend(u);
+
+      allow create, update: if friendOwn(u)
+        && request.resource.data.keys().hasOnly([
+          'today',
+          'week',
+          'month',
+          'sums',
+          'categories',
+          'updatedAt',
+          'rank',
+          'goalMinutes'
+        ])
+        && request.resource.data.updatedAt == request.time
+        && validStats(request.resource.data);
+    }
+
+    // Historical daily public aggregates (owner or accepted friends only).
+    match /friendDailyStatsV1/{u}/days/{day} {
+      allow get, list: if friendOwn(u) || isFriend(u);
+      allow create, update: if friendOwn(u)
+        && validDateKey(day)
+        && request.resource.data.keys().hasAll(['total','categories','goalMinutes','updatedAt'])
+        && request.resource.data.keys().hasOnly(['total','categories','goalMinutes','updatedAt'])
+        && validDuration(request.resource.data.total,86400000)
+        && validCategories(request.resource.data.categories,request.resource.data.total)
+        && request.resource.data.goalMinutes is int
+        && request.resource.data.goalMinutes >= 0
+        && request.resource.data.goalMinutes <= 1440
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // ========================================
+    // フレンドの活動状況
+    // ========================================
+
+    match /friendActivityV1/{u} {
+
+      allow get: if friendOwn(u)
+        || (
+          isFriend(u)
+          && get(/databases/$(database)/documents/friendProfilesV1/$(u)).data.public == true
+        );
+
+      allow create, update: if friendOwn(u)
+        && request.resource.data.keys().hasOnly(['activity','start','updatedAt'])
+        && request.resource.data.activity is string
+        && request.resource.data.start is number
+        && request.resource.data.start >= 0
+        && request.resource.data.start <= request.time.toMillis() + 300000
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    // ========================================
+    // その他のアクセスは禁止
+    // ========================================
+
     match /{document=**} {
       allow read, write: if false;
     }
