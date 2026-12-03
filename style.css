@@ -573,3 +573,20 @@ button {
 #onboarding .ob-summary{background:#1e293b;padding:14px;border-radius:12px;text-align:center}
 #onboarding .ob-summary strong{display:block;color:#34d399;font-size:1.6rem;margin-top:5px}
 #ob-error{color:#f87171;margin:0}
+
+.timeline-scroll{overflow-x:auto;max-width:100%;}
+.timeline-block{padding:0;border:0;cursor:pointer;touch-action:manipulation;}
+.timeline-record{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0;padding:12px;}
+.timeline-record b,.timeline-record small{display:block;}
+.timeline-record button{padding:8px 12px;flex-shrink:0;}
+#history-list[hidden],#timeline-record-panel[hidden]{display:none!important;}
+
+.timeline-record{position:relative;padding:14px 12px 14px 20px;gap:12px;}
+.timeline-record::before{content:"";position:absolute;left:8px;top:18%;bottom:18%;width:4px;border-radius:4px;background:var(--record-color,#94a3b8);}
+.timeline-record-info{min-width:0;flex:1;display:grid;gap:5px;}
+.timeline-record-name{color:var(--record-color);display:flex!important;align-items:center;gap:6px;flex-wrap:wrap;}
+.timeline-record-clock{font-weight:600;font-variant-numeric:tabular-nums;}
+.timeline-record button{appearance:none;-webkit-appearance:none;background:transparent;color:#cbd5e1;border:1px solid #64748b;border-radius:999px;font:inherit;font-size:13px;padding:8px 12px;cursor:pointer;}
+.timeline-record button:disabled{opacity:.45;}
+.timeline-generated,.timeline-active{font-size:11px;font-weight:500;color:#fbbf24;}
+.timeline-active{color:#34d399;}

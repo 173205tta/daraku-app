@@ -62,7 +62,7 @@
       <h3 class="section-title">最近の取引</h3><div id="transactions" class="card transactions"></div>
     </section>
     <section id="graphs-page" class="page">
-      <div class="settings-heading"><h2 class="page-title">記録グラフ</h2></div>
+      <div class="settings-heading"><h2 class="page-title">履歴</h2></div>
       <div class="chart-tabs" role="group" aria-label="グラフの種類">
         <button type="button" data-chart="activity" class="active">活動時間</button>
         <button type="button" data-chart="timeline">1日の時間帯</button>
@@ -87,10 +87,11 @@
           <h3>1日の活動タイムライン</h3>
           <p class="hint">横軸：時刻（0:00〜24:00）／縦軸：活動項目。堕落は最下段に赤色で表示します。</p>
           <label class="timeline-date-label">日付 <select id="timeline-date" aria-label="グラフの日付"></select></label>
-          <div id="timeline-chart" class="timeline-chart"></div>
-          <p id="timeline-note" class="hint"></p>
+          <div class="timeline-scroll"><div id="timeline-chart" class="timeline-chart"></div></div>
+          <p id="timeline-note" class="hint"></p><p id="timeline-selection" class="hint" role="status"></p><label>表示倍率 <select id="timeline-zoom"><option value="1">1倍</option><option value="2">2倍</option><option value="4">4倍</option></select></label>
         </div>
       </div>
+      <div id="timeline-record-panel" hidden><h3>活動記録一覧</h3><button id="range-edit" type="button" class="graph-link">任意の時間帯を上書き</button><div id="history-list" hidden></div><div id="timeline-records"></div></div>
       <div id="bank-chart-panel" hidden>
         <div class="card chart-card">
           <h3>銀行残高の推移</h3>
@@ -101,7 +102,6 @@
       </div>
       <p class="hint chart-footnote">グラフはこの端末に保存されている記録を使用します。記録のない過去の日は表示されません。</p>
     </section>
-    <section id="history-page" class="page"><h2 class="page-title">活動記録の修正</h2><p class="hint">日付・時間帯・変更後の項目を選ぶだけで修正できます。旧版の集計のみの記録は編集できません。</p><button type="button" id="history-graphs" class="graph-link">📊 記録グラフを見る</button><div id="history-list"></div></section>
     <section id="settings-page" class="page">
       <div class="settings-heading"><h2 class="page-title">設定</h2></div>
       <section class="card settings-form" id="cloud-panel">

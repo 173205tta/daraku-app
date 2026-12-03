@@ -17,6 +17,7 @@ const visibleActivities=()=>data.activities.filter(a=>!a.archived);
 const customActivities=()=>data.activities.filter(a=>a.id.startsWith("custom_")&&!a.archived);
 const safeColor=value=>/^#[0-9a-fA-F]{6}$/.test(value)?value:"#0f766e";
 const HOUR = 3600000;
+const BANK_MIN = -10 * HOUR;
 const $ = id => document.getElementById(id);
 
 function dayKey(date) {
@@ -110,31 +111,34 @@ function settlementAmounts(day){
   const basic=basicBudget(day.key)+sleepBonus(day,midnightMs(day.key));
   const unusedBasic=Math.max(0,basic-daraku);
   const manualUsed=Math.min(day.manualWithdrawn,Math.max(0,daraku-basic));
-  return {basic,daraku,unusedBasic,refund:day.manualWithdrawn-manualUsed,overrun:Math.max(0,daraku-basic-day.manualWithdrawn),finalBalance:day.openingBank+basic-daraku-freezeSpent(day)};
+  return {basic,daraku,unusedBasic,refund:day.manualWithdrawn-manualUsed,overrun:Math.max(0,daraku-basic-day.manualWithdrawn),finalBalance:Math.max(BANK_MIN,day.openingBank+basic-daraku-freezeSpent(day)), floorCredit:Math.max(0,BANK_MIN-(day.openingBank+basic-daraku-freezeSpent(day)))};
 }
 function settle(day) {
   if(day.closed)return;
   closeSleep(day,midnightMs(day.key));
   closeRegular(day,midnightMs(day.key));
-  const {unusedBasic,refund,overrun,finalBalance}=settlementAmounts(day);
+  const {unusedBasic,refund,overrun,finalBalance,floorCredit}=settlementAmounts(day);
   if(unusedBasic>0)day.transactions.push({label:"基本予算の貯蓄",amount:unusedBasic,at:midnightMs(day.key)});
   if(refund>0)day.transactions.push({label:"未使用引き出し分の返金",amount:refund,at:midnightMs(day.key)});
   if(overrun>0)day.transactions.push({label:"0:00精算・予算超過",amount:-overrun,at:midnightMs(day.key)});
+  if(floorCredit>0)day.transactions.push({label:"銀行下限調整",amount:floorCredit,at:midnightMs(day.key)});
   day.closingBank=finalBalance;
   day.closed=true;
 }
 function recalculateFrom(index){
-  const settlementLabels=new Set(["基本予算の貯蓄","未使用引き出し分の返金","0:00精算・予算超過","自動補填・予算超過"]);
+  const settlementLabels=new Set(["基本予算の貯蓄","未使用引き出し分の返金","0:00精算・予算超過","自動補填・予算超過","銀行下限調整"]);
   for(let i=index;i<data.days.length;i++){
     const day=data.days[i];
-    if(i>0)day.openingBank=data.days[i-1].closingBank;
+    if(i>0)day.openingBank=data.days[i-1].closingBank+day.transactions.filter(t=>t.label==="銀行下限移行").reduce((sum,t)=>sum+t.amount,0);
+    if(!day.closed)day.openingBank=Math.max(day.openingBank,BANK_MIN+day.manualWithdrawn+freezeSpent(day));
     if(!day.closed)break;
     day.transactions=day.transactions.filter(t=>!settlementLabels.has(t.label));
-    const {unusedBasic,refund,overrun,finalBalance}=settlementAmounts(day);
+    const {unusedBasic,refund,overrun,finalBalance,floorCredit}=settlementAmounts(day);
     if(unusedBasic>0)day.transactions.push({label:"基本予算の貯蓄",amount:unusedBasic,at:midnightMs(day.key)});
     if(refund>0)day.transactions.push({label:"未使用引き出し分の返金",amount:refund,at:midnightMs(day.key)});
     if(overrun>0)day.transactions.push({label:"0:00精算・予算超過",amount:-overrun,at:midnightMs(day.key)});
-    day.closingBank=finalBalance;
+    if(floorCredit>0)day.transactions.push({label:"銀行下限調整",amount:floorCredit,at:midnightMs(day.key)});
+  day.closingBank=finalBalance;
   }
 }
 function rankState(){return data.rankState||{rp:0,streak:0,peak:0,startDate:nextDay(dayKey(new Date())),lastDate:null};}
@@ -151,6 +155,12 @@ function synchronize(now=new Date()) {
   let day=activeDay();
   if(key<day.key) return; // 端末の日付を過去へ変更した場合はデータを壊さない
   let changed=false;
+  if(day.openingBank-day.manualWithdrawn-freezeSpent(day)<BANK_MIN){
+    const credit=BANK_MIN-(day.openingBank-day.manualWithdrawn-freezeSpent(day));
+    day.openingBank+=credit;
+    day.transactions.push({label:"銀行下限移行",amount:credit,at:+now});
+    changed=true;
+  }
   if(!data.rankState){data.rankState=rankState();changed=true;}
   while(day.key<key) {
     settle(day);
@@ -199,7 +209,7 @@ function metrics(day,nowMs) {
   const basic=basicBudget(day.key)+sleepBonus(day,nowMs);
   const daraku=totals["堕落"];
   const manual=day.manualWithdrawn;
-  const bankNow=day.openingBank-manual-freezeSpent(day);
+  const bankNow=Math.max(BANK_MIN,day.openingBank-manual-freezeSpent(day));
   // ホーム画面は「今日の基本予算＋今日の手動引き出し－今日の堕落時間」。
   // 銀行の未引き出し残高は含めない。予算超過は0:00に精算する。
   const remaining=basic+manual-daraku;
@@ -292,21 +302,23 @@ function historyLiveSegment(day,sleep,now){
   const start=Math.max(day.activityStart,wake),end=Math.min(now,midnightMs(day.key));
   return end>start?{id:day.activity,start,end}:null;
 }
-function renderHistory(){
+function renderHistory(original=null){
   synchronize();
-  const root=$("history-list");root.replaceChildren();
-  const days=data.days.slice(-30).reverse();
-  const editable=days.filter(d=>(d.segments?.length||0)+(d.sleepSegments?.length||0)>0 || historyLiveSegment(d,false,Date.now()) || historyLiveSegment(d,true,Date.now()));
+  const root=$("history-list");root.replaceChildren();root.hidden=false;
+  const days=data.days.slice().reverse();
+  const editable=days;
   const editor=document.createElement("form");editor.className="card compact-history-editor";
-  editor.innerHTML=`<h3>✏️ 記録を修正</h3><label>日付<select id="edit-date" required></select></label><div class="compact-time-row"><label>開始時間<span class="compact-time-input"><input id="edit-start" type="time" step="60" required></span></label><label>終了時間<span class="compact-time-input"><input id="edit-end" type="time" step="60" required></span></label></div><label>変更後の項目<select id="edit-activity" required></select></label><button type="submit">この時間帯を修正</button><p id="edit-feedback" class="hint" role="status"></p>`;
+  editor.innerHTML=`<h3>✏️ 記録を修正</h3><label>日付<select id="edit-date" required></select></label><div class="compact-time-row"><label>開始時間<span class="compact-time-input"><input id="edit-start" type="text" inputmode="text" placeholder="HH:MM" maxlength="5" required></span></label><label>終了時間<span class="compact-time-input"><input id="edit-end" type="text" inputmode="text" placeholder="HH:MM" maxlength="5" required></span></label></div><label>変更後の項目<select id="edit-activity" required></select></label><button type="submit">この時間帯を修正</button><p id="edit-feedback" class="hint" role="status"></p>`;
   root.appendChild(editor);
   const dateSelect=editor.querySelector("#edit-date"),start=editor.querySelector("#edit-start"),end=editor.querySelector("#edit-end"),activity=editor.querySelector("#edit-activity"),feedback=editor.querySelector("#edit-feedback");
-  const timeString=ms=>{const d=new Date(ms);return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");};
+  const timeString=ms=>{const d=new Date(ms);return [d.getHours(),d.getMinutes()].map(x=>String(x).padStart(2,"0")).join(":");};
   for(const day of editable){const o=document.createElement("option");o.value=day.key;o.textContent=day.key;dateSelect.appendChild(o);}
   function updateEditor(){
     const day=data.days.find(d=>d.key===dateSelect.value);if(!day)return;
     const now=Date.now();
     const sessions=[...(day.segments||[]),...(day.sleepSegments||[]),historyLiveSegment(day,false,now),historyLiveSegment(day,true,now)].filter(Boolean).sort((x,y)=>x.start-y.start);
+    start.value="00:00";
+    end.value=timeString(Math.min(now,midnightMs(day.key)-1));
     if(sessions.length){
       start.value=timeString(sessions[0].start);
       end.value=timeString(day.key===dayKey(new Date(now))?now:Math.min(midnightMs(day.key)-1,Math.max(...sessions.map(s=>s.end))));
@@ -316,61 +328,53 @@ function renderHistory(){
     activity.value=sessions[0]?.id||"堕落";
     feedback.textContent="変更する時間帯を選んでください。記録の一部だけでも変更できます。";
   }
-  dateSelect.addEventListener("change",updateEditor);
+  dateSelect.value=$("timeline-date").value;
+  dateSelect.addEventListener("change",()=>{original=null;updateEditor();});
   if(editable.length)updateEditor();else{editor.querySelector("button").disabled=true;feedback.textContent="編集できる時刻付き記録がまだありません。";}
+  if(original){dateSelect.disabled=true;start.value=timeString(original.start);end.value=original.end===midnightMs(dateSelect.value)?"24:00":timeString(original.end);activity.value=original.id||"堕落";}
+  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="キャンセル";cancel.onclick=()=>{root.hidden=true;root.replaceChildren();};editor.appendChild(cancel);
   editor.addEventListener("submit",e=>{
     e.preventDefault();
     if(!canEdit())return;
     synchronize();
     const day=data.days.find(d=>d.key===dateSelect.value);if(!day)return;
-    const parseTime=v=>{const [h,m]=v.split(":").map(Number);return dateFromKey(day.key).getTime()+(h*60+m)*60000;};
-    const from=parseTime(start.value),to=parseTime(end.value);
+    const parseTime=v=>{if(!/^(?:(?:[01]?\d|2[0-3]):[0-5]\d|24:00)$/.test(v))return NaN;const [h,m,sec=0]=v.split(":").map(Number);return dateFromKey(day.key).getTime()+(h*3600+m*60+sec)*1000;};
+    const from=original&&start.value===timeString(original.start)?original.start:parseTime(start.value),to=original&&end.value===(original.end===midnightMs(day.key)?"24:00":timeString(original.end))?original.end:parseTime(end.value);
     if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from){feedback.textContent="開始時間と終了時間を確認してください。";return;}
-    const sleep=to<=wakeMs(day.key),regular=from>=wakeMs(day.key);
-    if(!sleep&&!regular){feedback.textContent="起床時刻をまたぐ場合は、起床前と起床後に分けて修正してください。";return;}
-    if(to>Math.min(Date.now(),midnightMs(day.key))){feedback.textContent="未来の時間は修正できません。";return;}
-    if(sleep&&activity.value==="堕落"){feedback.textContent="睡眠モード中は非堕落活動のみ選択できます。";return;}
-    const key=sleep?"sleepSegments":"segments";
-    const segments=[...(day[key]||[])];
-    const live=historyLiveSegment(day,sleep,Date.now());
-    const splitLive=live && to>live.start && from<live.end;
-    if(splitLive)segments.push({...live,end:Math.min(to,live.end)});
-    // 編集する時間帯がすべて既存の時刻付き記録で覆われていることを確認する。
-    let cursor=from;
-    for(const seg of [...segments].sort((a,b)=>a.start-b.start)){
-      if(seg.end<=cursor)continue;
-      if(seg.start>cursor)break;
-      cursor=Math.max(cursor,Math.min(to,seg.end));
-      if(cursor>=to)break;
+    const now=Date.now();
+    if(to>Math.min(now,midnightMs(day.key))){feedback.textContent="未来の時間は修正できません。";return;}
+    const wake=wakeMs(day.key);
+    // 時刻のない旧版集計は重複加算を防ぐため編集対象外。
+    if(Math.max(to,original?.end||0)>wake && Object.values(day.totals).some(v=>v>0)){feedback.textContent="旧版の時刻なし集計がある日は起床後の修正ができません。";return;}
+    const ranges=[];
+    if(original&&original.id){if(original.start<from)ranges.push([original.start,Math.min(from,original.end),"堕落",true]);if(original.end>to)ranges.push([Math.max(to,original.start),original.end,"堕落",true]);}
+    ranges.push([from,to,activity.value]);
+    for(const [a,b,id,generated] of ranges)for(const sleep of [true,false]){
+      const lo=sleep?a:Math.max(a,wake), hi=sleep?Math.min(b,wake):b;
+      if(hi<=lo)continue;
+      const key=sleep?"sleepSegments":"segments";
+      const segments=[...(day[key]||[])];
+      const live=historyLiveSegment(day,sleep,now);
+      const splitLive=live && hi>live.start && lo<live.end;
+      if(splitLive)segments.push({...live,end:hi});
+      const result=[];
+      for(const seg of segments){
+        if(seg.end<=lo||seg.start>=hi){result.push(seg);continue;}
+        if(seg.start<lo)result.push({...seg,end:lo});
+        if(seg.end>hi)result.push({...seg,start:hi});
+      }
+      if(!sleep||id!=="堕落")result.push({id,start:lo,end:hi,...(generated&&id==="堕落"?{generated:true}:{})});
+      result.sort((a,b)=>a.start-b.start);
+      const merged=[];
+      for(const seg of result){const last=merged.at(-1);if(last&&last.id===seg.id&&!!last.generated===!!seg.generated&&last.end===seg.start)last.end=seg.end;else merged.push({...seg});}
+      day[key]=merged;
+      if(splitLive){if(sleep)day.sleepActive.start=hi;else day.activityStart=hi;}
     }
-    if(cursor<to){feedback.textContent="指定範囲に記録のない時間があります。記録済みの時間帯を選択してください。";return;}
-    const result=[];
-    for(const seg of segments){
-      if(seg.end<=from||seg.start>=to){result.push(seg);continue;}
-      if(seg.start<from)result.push({id:seg.id,start:seg.start,end:from});
-      if(seg.end>to)result.push({id:seg.id,start:to,end:seg.end});
-    }
-    result.push({id:activity.value,start:from,end:to});
-    result.sort((a,b)=>a.start-b.start);
-    const merged=[];
-    for(const seg of result){const last=merged[merged.length-1];if(last&&last.id===seg.id&&last.end===seg.start)last.end=seg.end;else merged.push({...seg});}
-    day[key]=merged;
-    // 編集が成功した場合だけ計測開始点を移動し、残りの活動は継続する。
-    if(splitLive){if(sleep)day.sleepActive.start=to;else day.activityStart=to;}
-    recalculateFrom(data.days.indexOf(day));save();renderHistory();render();
-    const status=$("edit-feedback");if(status)status.textContent="記録を修正しました。集計・銀行残高も更新しました。";
+    recalculateFrom(data.days.indexOf(day));save();root.hidden=true;root.replaceChildren();render();$("timeline-selection").textContent="記録を修正しました。";
   });
-  const details=document.createElement("details");details.className="history-details";
-  const summary=document.createElement("summary");summary.textContent="過去30日間の記録を見る";details.appendChild(summary);
-  days.forEach(day=>{
-    const card=document.createElement("div");card.className="card history-card";
-    const heading=document.createElement("h3");heading.textContent=day.key+(day.closed?"（精算済み）":"（今日）");card.appendChild(heading);
-    const t=totalsAt(day,Date.now()),bonus=sleepBonus(day,Date.now());
-    const rows=[["堕落",t["堕落"]||0],["非堕落",Object.entries(t).filter(([id])=>id!=="堕落").reduce((v,[,ms])=>v+ms,0)],["起床前の加算",bonus],["堕落可能時間",basicBudget(day.key)+bonus]];
-    rows.forEach(([label,value])=>{const row=document.createElement("div");row.className="history-summary-row";row.append(graphText("span","",label),graphText("b","",format(value)));card.appendChild(row);});
-    details.appendChild(card);
-  });root.appendChild(details);
+  editor.scrollIntoView({block:"nearest"});
 }
+
 function renderActivityButtons(totals,sleeping,activeId) {
   const root=$("activities-list");
   const shown=visibleActivities();
@@ -440,13 +444,13 @@ $("add-activity-form").addEventListener("submit",e=>{
 document.querySelectorAll("[data-minutes]").forEach(b=>b.addEventListener("click",()=>withdraw(Number(b.dataset.minutes))));
 $("withdraw-form").addEventListener("submit",event=>{event.preventDefault();const h=Number($("withdraw-hours").value),m=Number($("withdraw-minutes").value);if(!Number.isInteger(h)||h<0||h>999||!Number.isInteger(m)||m<0||m>59){$("withdraw-message").textContent="時間と分を正しく入力してください";return;}withdraw(h*60+m);});
 document.querySelectorAll(".nav-item").forEach(b=>b.addEventListener("click",()=>{
-  if (b.dataset.page === "history") { showPage("history"); }
+  if (b.dataset.page === "history") { showGraphs("timeline","history"); }
   else { showPage(b.dataset.page); }
 }));
 function showPage(name) {
   document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===(name === "graphs" ? (graphReturnPage === "history" ? "history" : "bank") : name)));
   document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===`${name}-page`));
-  if (name==="history") renderHistory();
+  if (name==="history") { showGraphs("timeline","history"); return; }
   if (name==="settings") {
     const wake=data.settings.wakeMinutes;
     $("wake-time").value=`${String(Math.floor(wake/60)).padStart(2,"0")}:${String(wake%60).padStart(2,"0")}`;
@@ -506,7 +510,7 @@ function showGraphs(kind,origin){
   showPage("graphs");renderGraphs();
 }
 $("bank-graph-button").addEventListener("click",()=>showGraphs("bank","bank"));
-$("history-graphs").addEventListener("click",()=>showGraphs("activity","history"));
+
 document.querySelectorAll("[data-chart]").forEach(button=>button.addEventListener("click",()=>{chartKind=button.dataset.chart;renderGraphs();}));
 document.querySelectorAll("[data-period]:not(#f-ranking [data-period])").forEach(button=>button.addEventListener("click",()=>{chartPeriod=button.dataset.period;renderGraphs();}));
 function renderGraphs(){
@@ -515,6 +519,7 @@ function renderGraphs(){
   $("activity-chart-panel").hidden=chartKind!=="activity";
   $("bank-chart-panel").hidden=chartKind!=="bank";
   $("timeline-chart-panel").hidden=chartKind!=="timeline";
+  $("timeline-record-panel").hidden=chartKind!=="timeline";
   if(chartKind==="activity")renderActivityChart();else if(chartKind==="timeline")renderTimelineChart();else renderBankChart();
 }
 function groupKey(key,period){
@@ -537,8 +542,8 @@ function renderTimelineChart(){
   const today=dayKey(new Date());
   const available=data.days.filter(d=>d.key<=today).map(d=>d.key).reverse();
   const selected=available.includes(dateSelect.value)?dateSelect.value:available[0];
-  dateSelect.replaceChildren();
-  available.forEach(key=>{const o=document.createElement("option");o.value=key;o.textContent=key;dateSelect.appendChild(o);});
+  if([...dateSelect.options].map(o=>o.value).join()!==available.join()){dateSelect.replaceChildren();
+  available.forEach(key=>{const o=document.createElement("option");o.value=key;o.textContent=key;dateSelect.appendChild(o);});}
   if(selected)dateSelect.value=selected;
   root.replaceChildren();
   if(!selected){message.textContent="記録がありません";return;}
@@ -549,12 +554,12 @@ function renderTimelineChart(){
   const add=(seg)=>{
     if(!seg||!Number.isFinite(seg.start)||!Number.isFinite(seg.end))return;
     const a=Math.max(start,seg.start),b=Math.min(cap,seg.end);
-    if(b>a)segments.push({id:seg.id,start:a,end:b});
+    if(b>a)segments.push({id:seg.id,start:a,end:b,generated:!!seg.generated,active:!!seg.active});
   };
   (day.sleepSegments||[]).forEach(add);
   (day.segments||[]).forEach(add);
-  if(!day.closed&&day.sleepActive)add({id:day.sleepActive.id,start:day.sleepActive.start,end:Math.min(now,wakeMs(selected))});
-  if(!day.closed&&now>=wakeMs(selected))add({id:day.activity,start:Math.max(day.activityStart,wakeMs(selected)),end:cap});
+  if(!day.closed&&day.sleepActive)add({id:day.sleepActive.id,start:day.sleepActive.start,end:Math.min(now,wakeMs(selected)),active:true});
+  if(!day.closed&&now>=wakeMs(selected))add({id:day.activity,start:Math.max(day.activityStart,wakeMs(selected)),end:cap,active:true});
   const known=[...new Set([...data.activities.map(a=>a.id),...segments.map(x=>x.id)])];
   const ids=known.filter(id=>id!=="堕落" && segments.some(x=>x.id===id));
   ids.push("堕落");
@@ -569,21 +574,45 @@ function renderTimelineChart(){
     const name=document.createElement("span");name.className="timeline-name";name.textContent=activity?.name||id;name.title=activity?.name||id;
     const track=document.createElement("div");track.className="timeline-track";
     for(const seg of segments.filter(x=>x.id===id)){
-      const bar=document.createElement("div");bar.className="timeline-block";
+      const bar=document.createElement("button");bar.type="button";bar.className="timeline-block";
       bar.style.left=`${(seg.start-start)/(end-start)*100}%`;
       bar.style.width=`${(seg.end-seg.start)/(end-start)*100}%`;
       bar.style.backgroundColor=id==="堕落"?"#ef4444":safeColor(activity?.color);
       const clock=ms=>new Date(ms).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit",hour12:false});
       bar.title=`${activity?.name||id}: ${clock(seg.start)}〜${clock(seg.end)}`;
+      bar.setAttribute("aria-label",bar.title);bar.onclick=()=>{$("timeline-selection").textContent=bar.title;};
       track.appendChild(bar);
     }
     row.append(name,track);root.appendChild(row);
   }
+  renderTimelineRecords(segments,start,cap,day);
+  root.style.minWidth=($("timeline-zoom").value*100)+"%";
   const recorded=segments.reduce((sum,x)=>sum+x.end-x.start,0);
   const hasLegacy=Object.values(day.totals||{}).some(x=>x>0);
   message.textContent=(hasLegacy?"旧バージョンの合計のみの記録は、時刻が不明なため表示できません。 ":"")+`表示中の時間帯記録：${format(recorded)}。棒をタップすると開始・終了時刻を確認できます。`;
 }
-$("timeline-date").addEventListener("change",renderTimelineChart);
+function renderTimelineRecords(segments,start,cap,day){
+  const root=$("timeline-records");const list=[];let cursor=start;
+  for(const seg of segments.slice().sort((a,b)=>a.start-b.start)){if(seg.start>cursor)list.push({id:null,start:cursor,end:seg.start});list.push(seg);cursor=Math.max(cursor,seg.end);}
+  if(cursor<cap)list.push({id:null,start:cursor,end:cap,active:true});
+  const signature=JSON.stringify([day.key,list.map(x=>[x.id,Math.floor(x.start/1000),Math.floor(x.end/60000),x.generated,x.active]),canEdit()]);
+  if(root.dataset.signature===signature)return;root.dataset.signature=signature;root.replaceChildren();
+  const clock=ms=>ms===midnightMs(day.key)?"24:00":new Date(ms).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit",hour12:false});
+  const duration=ms=>{const m=Math.floor(ms/60000);return m<1?"1分未満":(m>=60?Math.floor(m/60)+"時間":"")+(m%60||m<60?m%60+"分":"");};
+  for(const seg of list){
+    const a=activityById(seg.id),row=document.createElement("div");row.className="card timeline-record";
+    row.style.setProperty("--record-color",seg.id===null?"#94a3b8":seg.id==="堕落"?"#f87171":safeColor(a?.color));
+    const info=document.createElement("div");info.className="timeline-record-info";
+    const title=graphText("b","timeline-record-name",a?.name||seg.id||"記録なし");
+    if(seg.generated&&seg.id==="堕落")title.append(graphText("span","timeline-generated","修正により生成"));
+    if(seg.active)title.append(graphText("span","timeline-active","計測中"));
+    info.append(title,graphText("div","timeline-record-clock",clock(seg.start)+" 〜 "+clock(seg.end)),graphText("small","hint",duration(seg.end-seg.start)));
+    const b=document.createElement("button");b.type="button";b.textContent="修正";b.disabled=!canEdit();b.onclick=()=>renderHistory(seg);row.append(info,b);root.append(row);
+  }
+}
+$("timeline-date").addEventListener("change",()=>{$("history-list").hidden=true;$("history-list").replaceChildren();$("timeline-selection").textContent="";renderTimelineChart();});
+$("timeline-zoom").addEventListener("change",renderTimelineChart);
+$("range-edit").onclick=()=>{if(canEdit())renderHistory();};
 function renderActivityChart(){
   const root=$("activity-chart"),legend=$("activity-legend"),summary=$("activity-chart-summary");
   root.replaceChildren();legend.replaceChildren();summary.replaceChildren();
@@ -825,5 +854,5 @@ window.darakuCloudBridge = Object.freeze({
   advance(){ if(canEdit()) synchronize(); },
   validate(backup){ return structuredClone(validateBackup(backup)); },
   fresh(config){ const now=Date.now(),key=dayKey(new Date(now)); const {wakeMinutes,goalMinutes,firstBudgetMinutes}=config; const wake=dateFromKey(key);wake.setHours(0,wakeMinutes,0,0); const max=Math.max(0,Math.floor((midnightMs(key)-Math.max(now,+wake))/60000)); if(firstBudgetMinutes>max)throw Error("初日の残り時間が変わりました。再設定してください。"); return {settings:{wakeMinutes,goalMinutes},activities:structuredClone(DEFAULT_ACTIVITIES),days:[{key,openingBank:0,activity:"堕落",activityStart:Math.max(now,+wake),wakeMinutes,goalMinutes,firstBudgetMinutes,totals:emptyTotals(),manualWithdrawn:0,transactions:[],closed:false,segments:[],sleepSegments:[],sleepActive:null}]}; },
-  apply(backup){ const next=validateBackup(backup); const old=JSON.stringify(data); localStorage.setItem(KEY+"_before_cloud",old); localStorage.setItem(KEY,JSON.stringify(next)); data=structuredClone(next); if($("history-page").classList.contains("active"))renderHistory(); if($("settings-page").classList.contains("active")){const w=data.settings.wakeMinutes; $("wake-time").value=`${String(Math.floor(w/60)).padStart(2,"0")}:${String(w%60).padStart(2,"0")}`; $("goal-hours").value=Math.floor(data.settings.goalMinutes/60); $("goal-minutes").value=data.settings.goalMinutes%60; renderActivityEditor();} render(); }
+  apply(backup){ const next=validateBackup(backup); const old=JSON.stringify(data); localStorage.setItem(KEY+"_before_cloud",old); localStorage.setItem(KEY,JSON.stringify(next)); data=structuredClone(next);  if($("settings-page").classList.contains("active")){const w=data.settings.wakeMinutes; $("wake-time").value=`${String(Math.floor(w/60)).padStart(2,"0")}:${String(w%60).padStart(2,"0")}`; $("goal-hours").value=Math.floor(data.settings.goalMinutes/60); $("goal-minutes").value=data.settings.goalMinutes%60; renderActivityEditor();} render(); }
 });
