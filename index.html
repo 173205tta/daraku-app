@@ -43,7 +43,7 @@
     </form>
   </dialog>
   <main class="app">
-    <header class="header"><h1>堕落カウントダウン</h1><button id="settings" type="button" aria-label="設定">⚙</button></header>
+    <header class="header"><button id="page-help" type="button" aria-label="この画面の説明">?</button><button id="settings" type="button" aria-label="設定"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.93 4.93l2.12 2.12m9.9 9.9 2.12 2.12m0-14.14-2.12 2.12m-9.9 9.9-2.12 2.12"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg></button></header>
     <section id="home-page" class="page active">
       <section class="timer"><p class="timer-label">残り堕落時間</p><h2 id="remaining">--:--:--</h2><p id="status">読み込み中...</p></section>
       <section class="summary"><div class="card"><p>自由時間銀行</p><strong id="bank">00:00:00</strong></div><div class="card"><p>今日の非堕落時間</p><strong id="productive">00:00:00</strong></div></section>
@@ -51,7 +51,6 @@
       <section class="activities" id="activities-list"></section>
     </section>
     <section id="bank-page" class="page">
-      <h2 class="page-title">自由時間銀行</h2>
       <div class="balance-box"><p>現在の銀行残高</p><strong id="bank-large">00:00:00</strong><small id="bank-warning"></small></div>
       <div class="card bank-info"><div><span>今日の貯蓄見込み</span><b id="saving-estimate">00:00:00</b></div><div><span>今日の手動引き出し</span><b id="withdrawn-today">00:00:00</b></div></div>
       <h3 class="section-title">時間を引き出す</h3>
@@ -62,7 +61,6 @@
       <h3 class="section-title">最近の取引</h3><div id="transactions" class="card transactions"></div>
     </section>
     <section id="graphs-page" class="page">
-      <div class="settings-heading"><h2 class="page-title">履歴</h2></div>
       <div class="chart-tabs" role="group" aria-label="グラフの種類">
         <button type="button" data-chart="activity" class="active">活動時間</button>
         <button type="button" data-chart="timeline">1日の時間帯</button>
@@ -78,6 +76,7 @@
           <h3>活動時間の内訳</h3>
           <p class="hint">堕落時間と非堕落時間の比較（時間）</p>
           <div id="activity-chart" class="chart-bars"></div>
+          <div id="activity-chart-detail" class="activity-chart-detail" hidden aria-live="polite"></div>
           <div id="activity-legend" class="chart-legend"></div>
         </div>
         <div id="activity-chart-summary" class="card chart-summary"></div>
@@ -104,7 +103,8 @@
     </section>
     <section id="settings-page" class="page">
       <div class="settings-heading"><h2 class="page-title">設定</h2></div>
-      <section class="card settings-form" id="cloud-panel">
+      <details class="settings-group"><summary><span class="settings-symbol" aria-hidden="true">↻</span><span class="settings-summary-text"><strong>アカウント・端末同期</strong><small>ログイン・同期・端末管理</small></span></summary><div class="settings-group-body">
+<section class="card settings-form" id="cloud-panel">
         <h3>アカウント・端末同期</h3>
         <p class="hint">操作端末だけが記録を変更できます。変更は自動保存されます。</p>
         <form id="cloud-login"><label>メール<input id="cloud-email" type="email" autocomplete="username" required></label><label>パスワード<input id="cloud-password" type="password" autocomplete="current-password" required></label><button class="save-settings">ログイン</button><button type="button" id="cloud-register">新規登録</button></form>
@@ -117,8 +117,12 @@
         <button type="button" id="cloud-delete" disabled style="color:#ef4444;border:1px solid #ef4444;background:transparent">アカウントを削除する</button>
         <p class="hint" id="cloud-result" role="status"></p><p class="hint" id="cloud-rank-status" style="white-space:pre-line" role="status"></p>
       </section>
-      <section class="card settings-form" id="friend-profile"><h3>プロフィール</h3><p id="friend-id">ログインしてください</p><form id="friend-profile-form"><label>表示名<input id="friend-name" maxlength="24" required></label><label><input type="checkbox" id="friend-public" checked> 活動状況を公開する</label><button class="save-settings">プロフィールを保存</button></form></section>
-      <form id="settings-form" class="card settings-form">
+      </div></details>
+      <details class="settings-group"><summary><span class="settings-symbol" aria-hidden="true">♙</span><span class="settings-summary-text"><strong>プロフィール</strong><small>表示名・フレンドID・公開設定</small></span></summary><div class="settings-group-body">
+<section class="card settings-form" id="friend-profile"><h3>プロフィール</h3><p id="friend-id">ログインしてください</p><form id="friend-profile-form"><label>表示名<input id="friend-name" maxlength="24" required></label><label><input type="checkbox" id="friend-public" checked> 活動状況を公開する</label><button class="save-settings">プロフィールを保存</button></form></section>
+      </div></details>
+      <details class="settings-group"><summary><span class="settings-symbol" aria-hidden="true">◷</span><span class="settings-summary-text"><strong>生活時間・目標設定</strong><small>起床予定時刻・非堕落目標</small></span></summary><div class="settings-group-body">
+<form id="settings-form" class="card settings-form">
         <label for="wake-time">毎日の起床予定時刻</label>
         <div class="wake-time-wrap"><input id="wake-time" type="time" required></div>
         <p class="hint">予定時刻から、寝ていても堕落時間を自動計算します。</p>
@@ -128,20 +132,24 @@
         <button class="save-settings" type="submit">設定を保存</button>
         <p id="settings-message" class="hint" role="status"></p>
       </form>
-      <section class="activity-settings">
+      </div></details>
+      <details class="settings-group"><summary><span class="settings-symbol" aria-hidden="true">▦</span><span class="settings-summary-text"><strong>活動のカスタマイズ</strong><small>活動名・アイコン・色・追加</small></span></summary><div class="settings-group-body">
+<section class="activity-settings">
         <h3 class="section-title">活動のカスタマイズ</h3>
         <p class="hint">堕落以外の活動を追加・編集できます。その他の活動は2個まで追加できます。削除した活動の過去の記録は残ります。</p>
         <div id="activity-editor"></div>
-        <form id="add-activity-form" class="card editor-form">
+        <details class="activity-fold add-activity-fold"><summary><span>＋ 新しい活動を追加</span></summary><form id="add-activity-form" class="card editor-form">
           <h3>新しい活動を追加</h3>
           <label>活動名 <input id="new-activity-name" maxlength="12" placeholder="例：読書" required></label>
           <label>アイコン <input id="new-activity-icon" maxlength="8" value="📚" required></label>
           <label>色 <input id="new-activity-color" type="color" value="#0f766e"></label>
           <button class="save-settings" type="submit">活動を追加</button>
-        </form>
+        </form></details>
         <p id="activity-message" class="hint" role="status"></p>
       </section>
-      <section class="backup-settings" aria-labelledby="backup-title">
+      </div></details>
+      <details class="settings-group"><summary><span class="settings-symbol" aria-hidden="true">⇅</span><span class="settings-summary-text"><strong>バックアップ・復元</strong><small>記録の保存・復元</small></span></summary><div class="settings-group-body">
+<section class="backup-settings" aria-labelledby="backup-title">
         <h3 id="backup-title" class="section-title">データのバックアップ・復元</h3>
         <div class="card backup-card">
           <p class="hint">活動記録・銀行残高・設定を、この端末にJSONファイルとして保存できます。</p>
@@ -153,17 +161,18 @@
           <p id="backup-message" class="hint" role="status" aria-live="polite"></p>
         </div>
       </section>
+      </div></details>
       <p class="hint settings-note">今日の計測が始まっている場合は、記録を壊さないよう変更を翌日から適用します。</p>
     </section>
-    <section id="friends-page" class="page"><h2 class="page-title">フレンド <span id="friend-badge"></span></h2><p id="friend-status" role="status" class="hint"></p><div class="friend-tabs"><button data-fview="ranking">ランキング</button><button data-fview="list">一覧</button><button data-fview="requests">申請</button><button data-fview="news">お知らせ</button></div><section id="f-ranking"><div class="friend-tabs friend-period-tabs"><div class="friend-period-wrap"><button type="button" id="friend-period-toggle" aria-expanded="false" aria-controls="friend-period-menu" aria-pressed="true"><span id="friend-period-label">今日</span><svg class="friend-period-chevron" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div id="friend-period-menu" hidden><button type="button" data-period="today">今日</button><button type="button" data-period="week">週間</button><button type="button" data-period="month">月間</button></div></div><button type="button" data-period="rp">RP</button></div><div id="friend-ranking"></div></section><section id="f-list" hidden><div id="friend-list"></div></section><section id="f-requests" hidden><form id="friend-search" class="card settings-form"><label>フレンドID<input id="friend-query" required maxlength="32"></label><button class="save-settings">検索</button></form><div id="friend-found"></div><div id="friend-requests"></div></section><section id="f-news" hidden><div id="friend-news"></div></section></section>
+    <section id="friends-page" class="page"><div class="friend-meta"><span>フレンド <span id="friend-badge"></span></span><p id="friend-status" role="status" class="hint"></p></div><div class="friend-tabs"><button data-fview="ranking">ランキング</button><button data-fview="list">一覧</button><button data-fview="requests">申請</button><button data-fview="news">お知らせ</button></div><section id="f-ranking"><div class="friend-tabs friend-period-tabs"><div class="friend-period-wrap"><button type="button" id="friend-period-toggle" aria-expanded="false" aria-controls="friend-period-menu" aria-pressed="true"><span id="friend-period-label">今日</span><svg class="friend-period-chevron" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div id="friend-period-menu" hidden><button type="button" data-period="today">今日</button><button type="button" data-period="week">週間</button><button type="button" data-period="month">月間</button></div></div><button type="button" data-period="rp">RP</button></div><div id="friend-ranking"></div></section><section id="f-list" hidden><div id="friend-list"></div></section><section id="f-requests" hidden><form id="friend-search" class="card settings-form"><label>フレンドID<input id="friend-query" required maxlength="32"></label><button class="save-settings">検索</button></form><div id="friend-found"></div><div id="friend-requests"></div></section><section id="f-news" hidden><div id="friend-news"></div></section></section>
     <section id="rank-page" class="page">
-<div class="rank-heading"><h2>ランク</h2><button id="rank-info" type="button" aria-label="ランクの説明">i</button></div>
 <div class="rank-hero" id="rank-hero"><div id="rank-emblem"></div><div id="rank-name" class="rank-name"></div><div id="rank-label" class="rank-muted"></div><div id="rank-rp" class="rank-rp"></div><div class="rank-bar"><span id="rank-progress"></span></div><div class="rank-row rank-muted"><span id="rank-min"></span><span id="rank-max"></span></div><p id="rank-next" class="rank-muted"></p></div>
 <div class="rank-panel"><div class="rank-row"><h3>本日のランク目標</h3><span id="rank-achieved"></span></div><div id="rank-goal" class="rank-goal"></div><div class="rank-bar" style="--rank-color:#22c55e"><span id="rank-goalbar"></span></div><div class="rank-row"><strong>🔥 <span id="rank-streak"></span></strong><span id="rank-bonus-top" class="rank-fire"></span></div></div>
 <div class="rank-panel"><h3>本日の予想RP収支</h3><div class="rank-row">基本獲得RP <span id="rank-earned" class="rank-positive"></span></div><div class="rank-row">連続達成ボーナス <span id="rank-bonus" class="rank-positive"></span></div><div class="rank-row">消費RP <span id="rank-cost" class="rank-negative"></span></div><div class="rank-row rank-total">最終収支 <strong id="rank-delta"></strong></div><div class="rank-muted">毎日0:00に確定</div></div>
 <div class="rank-peaks"><div class="rank-panel"><span class="rank-muted">最高到達ランク</span><strong id="rank-peak"></strong></div><div class="rank-panel"><span class="rank-muted">最高到達RP</span><strong id="rank-peakrp"></strong></div></div>
 <button type="button" class="rank-freeze" id="rank-freeze-buy" disabled><span>❄</span><span><strong>ランク凍結</strong><small id="rank-freeze-cost"></small><small id="rank-freeze-status"></small><small id="rank-freeze-bank"></small></span></button>
-<dialog id="rank-help" class="rank-help"><h3>ランクについて</h3><p>非堕落時間に応じてRPを獲得します。個人目標とは独立したランク目標があります。</p><p>凍結は翌日0時から有効。購入時に銀行から消費します。RPは日次精算後に保存・同期します。</p><button type="button" id="rank-close">閉じる</button></dialog></section>
+</section>
+    <dialog id="page-help-dialog" class="rank-help" aria-labelledby="page-help-title"><div class="page-help-heading"><h3 id="page-help-title"></h3><button type="button" id="page-help-x" aria-label="閉じる">×</button></div><div id="page-help-content">説明は準備中です。</div><button type="button" id="page-help-close">閉じる</button></dialog>
     <nav class="bottom-nav" aria-label="画面切り替え"><button class="nav-item active" data-page="home" type="button"><span class="nav-icon">⌂</span><span>ホーム</span></button><button class="nav-item" data-page="bank" type="button"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 10h18L12 3 3 10z M5 10v8 M10 10v8 M14 10v8 M19 10v8 M3 18h18 M2 21h20"/></svg></span><span>銀行</span></button><button class="nav-item" data-page="history" type="button"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 1 2.6 6.4 M3 5v7h7 M12 7v5l3 2"/></svg></span><span>履歴</span></button><button class="nav-item" data-page="friends" type="button"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M22 21v-2a4 4 0 0 0-3-3.9 M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/></svg></span><span>フレンド</span></button><button class="nav-item rank-nav" data-page="rank" type="button"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v6a5 5 0 0 1-10 0z M7 5H3v3a4 4 0 0 0 5 4 M17 5h4v3a4 4 0 0 1-5 4 M12 14v5 M7 21h10 M9 19h6"/></svg></span><span>ランク</span></button></nav>
   </main>
 </body>
