@@ -468,15 +468,15 @@ function renderActivityButtons(totals,sleeping,activeId,now) {
     const id=b.dataset.activity;
     const cumulative=b.querySelector(".activity-cumulative");
     cumulative.hidden=!selected;
-    if(selected)cumulative.textContent="今日の累計 "+format(activityCumulativeTime(day,id,totals,sleeping,now));
+    if(selected)cumulative.textContent=format(activityCumulativeTime(day,id,totals,sleeping,now));
     const sub=selected?subName(id,sleeping?day.sleepActive?.sub:day.activitySub):"";
     const label=b.querySelector(".activity-name");
-    const main=activityLabel(id)+(selected?(sleeping?" 停止":"中"):"開始");
+    const main=sub||activityLabel(id)+(selected?(sleeping?" 停止":"中"):"開始");
     const signature=JSON.stringify([main,sub]);
     if(label.dataset.labelSignature!==signature){
       label.dataset.labelSignature=signature;
       label.textContent=main;
-      if(sub){const line=document.createElement("span");line.className="activity-sub-name";line.textContent=`（${sub}）`;label.append(line);}
+      label.title=main;
     }
   });
 }

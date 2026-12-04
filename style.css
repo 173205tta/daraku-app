@@ -715,7 +715,11 @@ button {
 #graphs-page .period-tabs>button:focus-visible{outline:2px solid #34d399;outline-offset:2px;}
 #graphs-page .period-tabs{margin-bottom:10px;}
 
-/* Active activity: session timer and today's cumulative time. */
-.activity.selected .activity-time{font-size:20px;font-weight:700;line-height:1.15;opacity:1;}
-.activity .activity-cumulative{font-size:11px;line-height:1.25;opacity:.9;white-space:nowrap;margin-top:-4px;}
-.activity .activity-cumulative[hidden]{display:none;}
+/* Compact dual timers: preserve the original 125px card height. */
+.activities .activity{box-sizing:border-box;height:125px;min-height:125px;padding:8px;gap:3px;}
+.activities .activity-name{line-height:19px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0;}
+.activities .activity-icon{flex-shrink:0;}
+.activities .activity-time{line-height:23px;flex-shrink:0;}
+.activities .activity.selected .activity-time{font-size:20px;font-weight:700;opacity:1;}
+.activities .activity-cumulative{font-size:11px;line-height:14px;opacity:.9;white-space:nowrap;flex-shrink:0;}
+.activities .activity-cumulative[hidden]{display:block;visibility:hidden;height:14px;}
