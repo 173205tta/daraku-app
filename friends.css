@@ -52,3 +52,12 @@
 .friend-timeline-legend{display:flex;flex-wrap:wrap;gap:6px 12px;color:#94a3b8;font-size:11px}.friend-timeline-legend span{display:inline-flex;align-items:center;gap:4px}.friend-timeline-legend i{width:9px;height:9px;border-radius:2px;display:inline-block}
 
 #friend-profile-saved{color:#34d399}#friend-profile-result{color:#fca5a5;margin:0;font-size:13px}#friend-profile-saved:empty,#friend-profile-result:empty{display:none}#friend-profile-form button:disabled{opacity:.6;cursor:wait}
+
+/* Mobile profile: extra breathing room above the dialog. */
+@media (max-width: 600px) and (pointer: coarse) {
+  .friend-detail-dialog {
+    max-height: calc(88dvh - 20px);
+    max-height: min(calc(88dvh - 20px), calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 40px));
+    transform: translateY(10px);
+  }
+}
