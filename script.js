@@ -120,6 +120,7 @@ function closeRegularSwitch(day,now,next,sub=null){
     day.segments.pop();
   }
   day.activity=next;day.activitySub=sub;
+  day.timerSessionStart=now;
 }
 function closeSleep(day,atMs){
   if(!day.sleepActive)return;
@@ -210,6 +211,7 @@ function synchronize(now=new Date()) {
   const wake=wakeMs(day.key);
   if(!day.closed && now.getTime()>=wake && day.sleepActive){
     const continuingId=day.sleepActive.id, continuingSub=day.sleepActive.sub||null;
+    day.timerSessionStart=day.sleepActive.start;
     closeSleep(day,wake);
     day.activity=continuingId;day.activitySub=continuingSub;
     day.activityStart=wake;
@@ -268,7 +270,7 @@ function render() {
   $("saving-estimate").textContent=format(m.basic-m.daraku);
   $("saving-estimate").classList.toggle("negative",m.basic-m.daraku<0);
   $("withdrawn-today").textContent=format(day.manualWithdrawn);
-  renderActivityButtons(m.totals,sleeping,day.activity);
+  renderActivityButtons(m.totals,sleeping,day.activity,now);
   const canWithdraw=!sleeping && m.bankNow>0;
   document.querySelectorAll("[data-minutes]").forEach(b=>b.disabled=!canWithdraw);
   $("withdraw-form").querySelector("button").disabled=!canWithdraw;
@@ -425,7 +427,18 @@ function chooseActivity(id){
   const cancel=document.createElement("button");cancel.type="button";cancel.textContent="キャンセル";cancel.onclick=()=>dialog.close();dialog.append(cancel);
   dialog.addEventListener("close",()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
 }
-function renderActivityButtons(totals,sleeping,activeId) {
+// 表示専用の開始時刻。短い誤タップの履歴統合とは独立させる。
+function activityDisplayTime(day,id,totals,sleeping,now){
+  const wake=wakeMs(day.key), end=Math.min(now,midnightMs(day.key));
+  if(sleeping && day.sleepActive?.id===id)return Math.max(0,Math.min(end,wake)-day.sleepActive.start);
+  if(!sleeping && !day.closed && day.activity===id){
+    const start=Number.isFinite(day.timerSessionStart)?day.timerSessionStart:day.activityStart;
+    return Math.max(0,end-Math.max(dateFromKey(day.key).getTime(),start));
+  }
+  const sleepTime=(day.sleepSegments||[]).filter(x=>x.id===id).reduce((v,x)=>v+x.end-x.start,0);
+  return (sleeping?0:(totals[id]??0))+sleepTime;
+}
+function renderActivityButtons(totals,sleeping,activeId,now) {
   const root=$("activities-list");
   const shown=visibleActivities();
   // 1秒ごとの更新ではボタンを作り直さず、操作中のタップを邪魔しない。
@@ -443,8 +456,7 @@ function renderActivityButtons(totals,sleeping,activeId) {
   root.querySelectorAll(".activity").forEach(b=>{
     const day=activeDay();
     b.classList.toggle("selected",sleeping?day.sleepActive?.id===b.dataset.activity:b.dataset.activity===activeId);
-    const sleepTime=(day.sleepSegments||[]).filter(x=>x.id===b.dataset.activity).reduce((v,x)=>v+x.end-x.start,0)+(day.sleepActive?.id===b.dataset.activity?Math.max(0,Math.min(Date.now(),wakeMs(day.key))-day.sleepActive.start):0);
-    b.querySelector(".activity-time").textContent=format((sleeping?0:(totals[b.dataset.activity]??0))+sleepTime);
+    b.querySelector(".activity-time").textContent=format(activityDisplayTime(day,b.dataset.activity,totals,sleeping,now));
     const selected=b.classList.contains("selected");
     const id=b.dataset.activity;
     const sub=selected?subName(id,sleeping?day.sleepActive?.sub:day.activitySub):"";
@@ -488,7 +500,7 @@ function renderActivityEditor() {
     deleteBtn.addEventListener("click",()=>{
       if(!confirm(`「${a.name}」を削除しますか？ 過去の活動時間は残ります。`))return;
       synchronize();const day=activeDay();
-      if(day.activity===a.id){const now=Date.now();closeRegular(day,now);day.activity="堕落";day.activitySub=null;day.activityStart=now;}
+      if(day.activity===a.id){const now=Date.now();closeRegular(day,now);day.activity="堕落";day.activitySub=null;day.activityStart=now;day.timerSessionStart=now;}
       if(day.sleepActive?.id===a.id)closeSleep(day,Date.now());
       a.archived=true;save();renderActivityEditor();render();$("activity-message").textContent="活動を削除しました。過去の記録は保存されています";
     });
