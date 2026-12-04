@@ -435,8 +435,14 @@ function activityDisplayTime(day,id,totals,sleeping,now){
     const start=Number.isFinite(day.timerSessionStart)?day.timerSessionStart:day.activityStart;
     return Math.max(0,end-Math.max(dateFromKey(day.key).getTime(),start));
   }
-  const sleepTime=(day.sleepSegments||[]).filter(x=>x.id===id).reduce((v,x)=>v+x.end-x.start,0);
-  return (sleeping?0:(totals[id]??0))+sleepTime;
+  return activityCumulativeTime(day,id,totals,sleeping,now);
+}
+// 累計は通常の集計に起床前の確定・進行中の活動を加える。表示専用。
+function activityCumulativeTime(day,id,totals,sleeping,now){
+  const wake=wakeMs(day.key), midnight=dateFromKey(day.key).getTime();
+  const sleepTime=(day.sleepSegments||[]).filter(x=>x.id===id).reduce((v,x)=>v+Math.max(0,Math.min(x.end,wake,now)-Math.max(x.start,midnight)),0);
+  const live=day.sleepActive?.id===id?Math.max(0,Math.min(now,wake)-Math.max(day.sleepActive.start,midnight)):0;
+  return (sleeping?0:(totals[id]??0))+sleepTime+live;
 }
 function renderActivityButtons(totals,sleeping,activeId,now) {
   const root=$("activities-list");
@@ -450,7 +456,8 @@ function renderActivityButtons(totals,sleeping,activeId,now) {
       const icon=document.createElement("span");icon.className="activity-icon";icon.textContent=a.icon;
       const name=document.createElement("span");name.className="activity-name";name.textContent=a.name;
       const time=document.createElement("small");time.className="activity-time";
-      b.append(icon,name,time);b.addEventListener("click",()=>chooseActivity(a.id));root.appendChild(b);
+      const cumulative=document.createElement("small");cumulative.className="activity-cumulative";cumulative.hidden=true;
+      b.append(icon,name,time,cumulative);b.addEventListener("click",()=>chooseActivity(a.id));root.appendChild(b);
     });
   }
   root.querySelectorAll(".activity").forEach(b=>{
@@ -459,6 +466,9 @@ function renderActivityButtons(totals,sleeping,activeId,now) {
     b.querySelector(".activity-time").textContent=format(activityDisplayTime(day,b.dataset.activity,totals,sleeping,now));
     const selected=b.classList.contains("selected");
     const id=b.dataset.activity;
+    const cumulative=b.querySelector(".activity-cumulative");
+    cumulative.hidden=!selected;
+    if(selected)cumulative.textContent="今日の累計 "+format(activityCumulativeTime(day,id,totals,sleeping,now));
     const sub=selected?subName(id,sleeping?day.sleepActive?.sub:day.activitySub):"";
     const label=b.querySelector(".activity-name");
     const main=activityLabel(id)+(selected?(sleeping?" 停止":"中"):"開始");

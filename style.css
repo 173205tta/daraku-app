@@ -714,3 +714,8 @@ button {
 #graphs-page .period-tabs>button.active{background:#27292d;color:#f8fafc;}
 #graphs-page .period-tabs>button:focus-visible{outline:2px solid #34d399;outline-offset:2px;}
 #graphs-page .period-tabs{margin-bottom:10px;}
+
+/* Active activity: session timer and today's cumulative time. */
+.activity.selected .activity-time{font-size:20px;font-weight:700;line-height:1.15;opacity:1;}
+.activity .activity-cumulative{font-size:11px;line-height:1.25;opacity:.9;white-space:nowrap;margin-top:-4px;}
+.activity .activity-cumulative[hidden]{display:none;}
