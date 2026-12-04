@@ -1,5 +1,5 @@
 // Ver.2.2: install updates in the background, activate only after user approval.
-const CACHE = 'daraku-shell-v4-friend-performance-1';
+const CACHE = 'daraku-shell-v4-friend-privacy-save-2';
 const CORE = ['./', './index.html', './style.css', './script.js', './sync-prod.js', './friends.js', './friends.css', './rank-engine.js', './rank-ui.js', './rank-ui.css', './firebase-prod.js', './firebase-config-prod.js'];
 const OPTIONAL = ['./manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', event => {

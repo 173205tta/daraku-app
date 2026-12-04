@@ -3,8 +3,8 @@
 #cloud-login,#friend-profile-form{display:flex;flex-direction:column;gap:12px;min-width:0}
 #cloud-login label,#friend-profile-form label{display:flex;flex-direction:column;gap:6px;min-width:0}
 #cloud-login input,#friend-name{width:100%;box-sizing:border-box}
-#friend-profile-form label:has(#friend-public){flex-direction:row;align-items:center;gap:8px;overflow-wrap:anywhere}
-#friend-public{flex:none;margin:0;accent-color:#10b981}
+#friend-profile-form label:has(input[type=checkbox]){flex-direction:row;align-items:center;gap:8px;overflow-wrap:anywhere}
+#friend-profile-form input[type=checkbox]{flex:none;margin:0;accent-color:#10b981;width:16px;height:16px}
 #cloud-panel button:not(.save-settings){background:#26354b;color:#fff;border:1px solid #475569;border-radius:10px;padding:12px;font-size:14px;font-weight:600;width:100%}
 #cloud-panel button:disabled{opacity:.45;cursor:not-allowed}
 #cloud-panel #cloud-register{background:#0f766e}
@@ -44,3 +44,11 @@
 .friend-date-bar button{color:#cbd5e1;}
 .friend-date-bar button:disabled{opacity:.3;}
 #f-ranking .friend-period-tabs>button:focus-visible,.friend-detail-body .friend-tabs>button:focus-visible,.friend-date-bar button:focus-visible,.friend-date-bar input:focus-visible{outline:2px solid #34d399;outline-offset:2px;}
+
+.friend-detail-drill{display:grid;gap:7px;width:100%;text-align:left;background:transparent;color:#e2e8f0;border:0;padding:7px 0;cursor:pointer;min-width:0}.friend-detail-drill .friend-detail-line span:first-child{overflow-wrap:anywhere}.friend-detail-drill-back{justify-self:start;background:transparent;color:#94a3b8;border:0;box-shadow:none;border-radius:6px;padding:4px 8px 4px 0;font-size:12px;font-weight:400;min-height:32px;width:auto;cursor:pointer}.friend-detail-drill:focus-visible,.friend-detail-drill-back:focus-visible{outline:2px solid #34d399}
+
+.friend-detail-body .friend-tabs{flex-wrap:wrap}.friend-detail-body .friend-tabs>button{padding:0 9px;min-width:40px}.friend-timeline-track{display:flex;height:24px;overflow:hidden;border-radius:6px;background:#334155}.friend-timeline-track>div{flex-grow:0;flex-shrink:0;min-width:0}.friend-timeline-axis{display:flex;justify-content:space-between;color:#94a3b8;font-size:11px}.friend-timeline-row{display:flex;align-items:center;gap:9px;padding:6px 0;border-bottom:1px solid #334155}.friend-timeline-mark{width:4px;align-self:stretch;border-radius:4px;flex:none}.friend-timeline-info{display:grid;gap:3px;flex:1;min-width:0;overflow-wrap:anywhere}.friend-timeline-row>small{white-space:nowrap;color:#cbd5e1}
+
+.friend-timeline-legend{display:flex;flex-wrap:wrap;gap:6px 12px;color:#94a3b8;font-size:11px}.friend-timeline-legend span{display:inline-flex;align-items:center;gap:4px}.friend-timeline-legend i{width:9px;height:9px;border-radius:2px;display:inline-block}
+
+#friend-profile-saved{color:#34d399}#friend-profile-result{color:#fca5a5;margin:0;font-size:13px}#friend-profile-saved:empty,#friend-profile-result:empty{display:none}#friend-profile-form button:disabled{opacity:.6;cursor:wait}

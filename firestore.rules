@@ -125,7 +125,9 @@ service cloud.firestore {
         );
 
       allow create, update: if friendOwn(u)
-        && request.resource.data.keys().hasOnly(['friendId','name','public'])
+        && request.resource.data.keys().hasOnly(['friendId','name','public','subPublic','timelinePublic'])
+        && (!request.resource.data.keys().hasAny(['subPublic']) || request.resource.data.subPublic is bool)
+        && (!request.resource.data.keys().hasAny(['timelinePublic']) || request.resource.data.timelinePublic is bool)
         && request.resource.data.friendId is string
         && request.resource.data.friendId.matches('^[A-F0-9]{16}$')
         && request.resource.data.name is string
@@ -338,6 +340,33 @@ service cloud.firestore {
         && request.resource.data.goalMinutes is int
         && request.resource.data.goalMinutes >= 0
         && request.resource.data.goalMinutes <= 1440
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Stage 1: private subitem aggregates until privacy controls are ready.
+    match /friendDailySubitemsV1/{u}/days/{day} {
+      allow get, list: if friendOwn(u) || (isFriend(u) && get(/databases/$(database)/documents/friendProfilesV1/$(u)).data.get('subPublic', false) == true);
+      allow create, update: if friendOwn(u)
+        && validDateKey(day)
+        && request.resource.data.keys().hasAll(['total','categories','updatedAt'])
+        && request.resource.data.keys().hasOnly(['total','categories','updatedAt'])
+        && validDuration(request.resource.data.total,86400000)
+        && request.resource.data.categories is list
+        && request.resource.data.categories.size() <= 5
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Stage 3: owner-only timeline until explicit privacy controls are ready.
+    match /friendDailyTimelineV1/{u}/days/{day} {
+      allow get, list: if friendOwn(u) || (isFriend(u) && get(/databases/$(database)/documents/friendProfilesV1/$(u)).data.get('timelinePublic', false) == true);
+      allow create, update: if friendOwn(u)
+        && validDateKey(day)
+        && request.resource.data.keys().hasAll(['segments','updatedAt'])
+        && request.resource.data.keys().hasOnly(['segments','updatedAt'])
+        && request.resource.data.segments is list
+        && request.resource.data.segments.size() <= 1440
         && request.resource.data.updatedAt == request.time;
       allow delete: if false;
     }
