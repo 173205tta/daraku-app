@@ -35,11 +35,11 @@
       <label>1日の非堕落目標時間</label>
       <div class="goal-inputs"><input id="ob-gh" type="number" min="0" max="23" value="8" required><span>時間</span><input id="ob-gm" type="number" min="0" max="59" value="0" required><span>分</span></div>
       <div class="ob-summary">通常の堕落可能時間<strong id="ob-normal"></strong></div>
-      <h3>今日だけの特別設定</h3>
+      <div id="ob-special"><h3>今日だけの特別設定</h3>
       <p id="ob-clock" class="hint"></p>
       <label>今日の残り時間のうち、何時間を堕落時間にしますか？</label>
       <div class="goal-inputs"><input id="ob-fh" type="number" min="0" max="23" value="0" required><span>時間</span><input id="ob-fm" type="number" min="0" max="59" value="0" required><span>分</span></div>
-      <p id="ob-limit" class="hint"></p>
+      <p id="ob-limit" class="hint"></p></div>
       <p id="ob-error" role="alert"></p>
       <button class="save-settings" type="submit">設定を完了して始める</button>
     </form>
@@ -69,17 +69,21 @@
         <button type="button" data-chart="bank">銀行残高</button>
       </div>
       <div id="activity-chart-panel">
-        <div id="activity-new-controls" class="chart-tabs"></div>
-        <div id="activity-new-periods" class="chart-tabs period-tabs"></div>
-        <div id="activity-new-nav" class="chart-tabs period-tabs"></div>
+        <div id="history-goal" class="friend-detail-card friend-detail-goal"></div>
         <div class="card chart-card">
-          <h3>活動時間の内訳</h3>
-          <p class="hint">活動時間（時間）</p>
+          <h3>活動グラフ</h3>
+          <div id="activity-new-controls" class="chart-tabs period-tabs"></div>
+          <div id="activity-new-periods" class="chart-tabs period-tabs"></div>
+          <div id="activity-new-nav" class="chart-tabs period-tabs"></div>
           <div id="activity-chart" class="chart-bars"></div>
-          <div id="activity-chart-detail" class="activity-chart-detail" hidden aria-live="polite"></div>
+          <div id="activity-chart-detail" hidden></div>
           <div id="activity-legend" class="chart-legend"></div>
+          <div id="activity-chart-summary" class="hint"></div>
         </div>
-        <div id="activity-chart-summary" class="card chart-summary"></div>
+        <h3>非堕落活動</h3>
+        <div id="history-detail-tabs" class="chart-tabs period-tabs"></div>
+        <div id="history-detail-date" class="friend-date-bar"></div>
+        <div id="history-detail-card" class="friend-detail-card"></div>
       </div>
       <div id="timeline-chart-panel" hidden>
         <div class="card chart-card">
@@ -128,7 +132,8 @@
         <p class="hint">予定時刻から、寝ていても堕落時間を自動計算します。</p>
         <label for="goal-hours">1日の非堕落時間の目標</label>
         <div class="goal-inputs"><input id="goal-hours" type="number" min="0" max="23" required inputmode="numeric"><span>時間</span><input id="goal-minutes" type="number" min="0" max="59" required inputmode="numeric"><span>分</span></div>
-        <p class="hint">堕落以外の活動の合計目標です。</p>
+        <p class="hint">勉強・筋トレ・仕事などに取り組む1日の合計目標です。</p>
+        <div class="life-preview"><strong>1日の時間配分</strong><div class="life-line"><span>起床から午前0時まで</span><b id="life-total"></b></div><div class="life-bar"><span id="life-fill"></span></div><div class="life-line"><span class="life-green">非堕落目標</span><b id="life-goal"></b></div><div class="life-line"><span>自由に使える時間</span><b id="life-free"></b></div><p id="life-current" class="hint"></p><p id="life-apply" class="hint"></p></div>
         <button class="save-settings" type="submit">設定を保存</button>
         <p id="settings-message" class="hint" role="status"></p>
       </form>
@@ -136,14 +141,14 @@
       <details class="settings-group"><summary><span class="settings-symbol" aria-hidden="true">▦</span><span class="settings-summary-text"><strong>活動のカスタマイズ</strong><small>活動名・アイコン・色・追加</small></span></summary><div class="settings-group-body">
 <section class="activity-settings">
         <h3 class="section-title">活動のカスタマイズ</h3>
-        <p class="hint">堕落以外の活動を追加・編集できます。その他の活動は2個まで追加できます。削除した活動の過去の記録は残ります。</p>
+        <p class="hint">堕落以外の活動を追加・編集できます。その他の活動は4個まで追加できます。削除した活動の過去の記録は残ります。</p>
         <div id="activity-editor"></div>
-        <details class="activity-fold add-activity-fold"><summary><span>＋ 新しい活動を追加</span></summary><form id="add-activity-form" class="card editor-form">
-          <h3>新しい活動を追加</h3>
+        <details class="activity-fold add-activity-fold"><summary><span>＋ 新しいカテゴリーを追加</span></summary><form id="add-activity-form" class="card editor-form">
+          <h3>新しいカテゴリーを追加</h3>
           <label>活動名 <input id="new-activity-name" maxlength="12" placeholder="例：読書" required></label>
           <label>アイコン <input id="new-activity-icon" maxlength="8" value="📚" required></label>
           <label>色 <input id="new-activity-color" type="color" value="#0f766e"></label>
-          <button class="save-settings" type="submit">活動を追加</button>
+          <button class="save-settings" type="submit">カテゴリーを追加</button>
         </form></details>
         <p id="activity-message" class="hint" role="status"></p>
       </section>
@@ -164,7 +169,7 @@
       </div></details>
       <p class="hint settings-note">今日の計測が始まっている場合は、記録を壊さないよう変更を翌日から適用します。</p>
     </section>
-    <section id="friends-page" class="page"><div class="friend-meta"><span>フレンド <span id="friend-badge"></span></span><p id="friend-status" role="status" class="hint"></p></div><div class="friend-tabs"><button data-fview="ranking">ランキング</button><button data-fview="list">一覧</button><button data-fview="requests">申請</button><button data-fview="news"><span id="news-unread" class="news-unread" hidden></span>お知らせ</button></div><section id="f-ranking"><div class="friend-tabs friend-period-tabs"><button type="button" data-period="today">日別</button><button type="button" data-period="week">週間</button><button type="button" data-period="month">月間</button><button type="button" data-period="rp">RP</button></div><div id="friend-ranking"></div></section><section id="f-list" hidden><div id="friend-list"></div></section><section id="f-requests" hidden><form id="friend-search" class="card settings-form"><label>フレンドID<input id="friend-query" required maxlength="32"></label><button class="save-settings">検索</button></form><div id="friend-found"></div><div id="friend-requests"></div></section><section id="f-news" hidden><div id="friend-news"></div></section></section>
+    <section id="friends-page" class="page"><div class="friend-meta"><span>フレンド <span id="friend-badge"></span></span><p id="friend-status" role="status" class="hint"></p></div><div class="friend-tabs"><button data-fview="ranking">ランキング</button><button data-fview="list">一覧</button><button data-fview="requests"><span id="requests-unread" class="news-unread" hidden></span>申請</button><button data-fview="news"><span id="news-unread" class="news-unread" hidden></span>お知らせ</button></div><section id="f-ranking"><div class="friend-tabs friend-period-tabs"><button type="button" data-period="today">日別</button><button type="button" data-period="week">週間</button><button type="button" data-period="month">月間</button><button type="button" data-period="rp">RP</button></div><div id="friend-ranking"></div></section><section id="f-list" hidden><div id="friend-list"></div></section><section id="f-requests" hidden><form id="friend-search" class="card settings-form"><label>フレンドID<input id="friend-query" required maxlength="32"></label><button class="save-settings">検索</button></form><div id="friend-found"></div><div id="friend-requests"></div></section><section id="f-news" hidden><div id="friend-news"></div></section></section>
     <section id="rank-page" class="page">
 <div class="rank-hero" id="rank-hero"><div id="rank-emblem"></div><div id="rank-name" class="rank-name"></div><div id="rank-label" class="rank-muted"></div><div id="rank-rp" class="rank-rp"></div><div class="rank-bar"><span id="rank-progress"></span></div><div class="rank-row rank-muted"><span id="rank-min"></span><span id="rank-max"></span></div><p id="rank-next" class="rank-muted"></p></div>
 <div class="rank-panel"><div class="rank-row"><h3>本日のランク目標</h3><span id="rank-achieved"></span></div><div id="rank-goal" class="rank-goal"></div><div class="rank-bar" style="--rank-color:#22c55e"><span id="rank-goalbar"></span></div><div class="rank-row"><strong>🔥 <span id="rank-streak"></span></strong><span id="rank-bonus-top" class="rank-fire"></span></div></div>

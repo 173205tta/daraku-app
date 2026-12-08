@@ -39,8 +39,9 @@ function onboarding(){
    const now=new Date(),end=new Date(now);end.setHours(24,0,0,0);
    const [h,m]=$('ob-wake').value.split(':').map(Number),wakeMinutes=h*60+m;
    const goalMinutes=Number($('ob-gh').value)*60+Number($('ob-gm').value);
-   const firstBudgetMinutes=Number($('ob-fh').value)*60+Number($('ob-fm').value);
+   const enteredBudget=Number($('ob-fh').value)*60+Number($('ob-fm').value);
    const wake=new Date(now);wake.setHours(h,m,0,0);
+   const special=+now>+wake; $('ob-special').hidden=!special; for(const id of ['ob-fh','ob-fm'])$(id).disabled=!special; const firstBudgetMinutes=special?enteredBudget:undefined;
    const limit=Math.max(0,Math.floor((+end-Math.max(+now,+wake))/60000));
    $('ob-normal').textContent=Number.isFinite(wakeMinutes)&&goalMinutes<=1440-wakeMinutes?duration(1440-wakeMinutes-goalMinutes):'設定を確認';
    $('ob-clock').textContent=`現在 ${now.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})} ／ 0:00まで約${duration(Math.floor((end-now)/60000))}`;
@@ -55,7 +56,7 @@ function onboarding(){
    e.preventDefault();if(!form.reportValidity())return;
    const c=readForm();
    if(!Number.isInteger(c.wakeMinutes)||c.goalMinutes>1440-c.wakeMinutes){$('ob-error').textContent='非堕落目標は起床から0:00までの時間以内にしてください。';return;}
-   if(c.firstBudgetMinutes>c.limit){$('ob-error').textContent='今日の堕落時間を設定上限以内にしてください。';return;}
+   if(c.firstBudgetMinutes!==undefined&&c.firstBudgetMinutes>c.limit){$('ob-error').textContent='今日の堕落時間を設定上限以内にしてください。';return;}
    clearInterval(clock);form.removeEventListener('input',update);dialog.removeEventListener('cancel',cancel);form.onsubmit=null;dialog.close();resolve(c);
   };
   $('ob-error').textContent='';update();dialog.showModal();

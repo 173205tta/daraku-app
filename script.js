@@ -260,8 +260,18 @@ function metrics(day,nowMs) {
   return {totals,basic,daraku,productive,bankNow,remaining};
 }
 window.darakuRefreshRank=()=>{const day=activeDay(),now=Date.now();window.darakuRenderRank?.(metrics(day,now).productive+sleepBonus(day,now));};
+function lifePreview(){
+ const w=$("wake-time").value.split(":").map(Number),wake=w[0]*60+w[1],goal=Number($("goal-hours").value)*60+Number($("goal-minutes").value),total=1440-wake;
+ const fmt=n=>`${Math.floor(n/60)}時間${n%60?`${n%60}分`:''}`;
+ const valid=Number.isInteger(wake)&&wake>=0&&wake<1440&&Number.isInteger(goal)&&goal>=0&&goal<=total;
+ $("life-total").textContent=Number.isFinite(total)?fmt(total):'—';$("life-goal").textContent=valid?fmt(goal):'—';$("life-free").textContent=valid?fmt(total-goal):'設定を確認';$("life-fill").style.width=valid?`${goal/total*100}%`:'0%';
+ const d=activeDay(),started=Number.isInteger(d.firstBudgetMinutes)||Date.now()>=wakeMs(d.key)||Object.values(d.totals).some(v=>v>0)||d.manualWithdrawn>0;
+ $("life-current").textContent=`今日の設定：起床 ${String(Math.floor(d.wakeMinutes/60)).padStart(2,'0')}:${String(d.wakeMinutes%60).padStart(2,'0')} ／ 目標 ${fmt(d.goalMinutes)}`;
+ $("life-apply").textContent=started?'保存した変更は翌日から適用されます。':'保存した変更は今日から適用されます。';
+}
 function render() {
   synchronize();
+  if($("settings-page").classList.contains("active"))lifePreview();
   const day=activeDay(),now=Date.now(),sleeping=now<wakeMs(day.key);
   const m=metrics(day,now);
   $("remaining").textContent=sleeping?"--:--:--":format(m.remaining);
@@ -488,7 +498,7 @@ function renderActivityButtons(totals,sleeping,activeId,now) {
 }
 function renderActivityEditor() {
   const root=$("activity-editor");const opened=new Set([...root.querySelectorAll("details[open]")].map(x=>x.dataset.genre));root.replaceChildren();
-  const note=document.createElement("p");note.className="hint";note.textContent=`その他の活動：${customActivities().length}/2個（基本項目は対象外）`;root.appendChild(note);
+  const note=document.createElement("p");note.className="hint";note.textContent=`その他の活動：${customActivities().length}/4個（基本項目は対象外）`;root.appendChild(note);
   data.activities.filter(a=>a.id!=="堕落"&&!a.archived).forEach(a=>{
     const form=document.createElement("form");form.className="card editor-form";
     const fold=document.createElement("details");fold.className="activity-fold";fold.dataset.genre=a.id;fold.open=opened.has(a.id);
@@ -537,7 +547,7 @@ $("add-activity-form").addEventListener("submit",e=>{
   e.preventDefault();
   const name=$("new-activity-name").value.trim(),icon=$("new-activity-icon").value.trim(),color=$("new-activity-color").value;
   if(!name||!icon)return;
-  if(customActivities().length>=2){$("activity-message").textContent="その他の活動は最大2個までです。既存の活動を削除すると追加できます。";return;}
+  if(customActivities().length>=4){$("activity-message").textContent="その他の活動は最大4個までです。既存の活動を削除すると追加できます。";return;}
   if(visibleActivities().some(a=>a.name===name)){$("activity-message").textContent="同じ名前の活動があります";return;}
   const id=`custom_${Date.now()}_${Math.floor(Math.random()*100000)}`;
   data.activities.push({id,name,icon,color:safeColor(color),archived:false});
@@ -716,7 +726,7 @@ function groupKey(key,period){
 }
 function chartDays(){
   const now=Date.now();
-  return data.days.filter(d=>wakeMs(d.key)<=now).map(d=>({
+  return data.days.filter(d=>d.key<=dayKey(new Date(now))).map(d=>({
     key:d.key,totals:(()=>{const t=totalsAt(d,now);for(const seg of d.sleepSegments||[])t[seg.id]=(t[seg.id]||0)+seg.end-seg.start;if(d.sleepActive){const until=Math.min(now,wakeMs(d.key));t[d.sleepActive.id]=(t[d.sleepActive.id]||0)+Math.max(0,until-d.sleepActive.start);}return t;})(),
     balance:d.closed?d.closingBank:metrics(d,now).bankNow
   }));
@@ -810,10 +820,49 @@ function renderActivityChart(){
   if(activityPeriod==='day'){const d=new Date();d.setDate(d.getDate()-activityPage*7);items.splice(0,items.length,...api.dayWindow(all,dayKey(d)));}
   const nav=$('activity-new-nav');nav.replaceChildren();const cutoff=new Date();cutoff.setDate(cutoff.getDate()-activityPage*7-6);const canOlder=activityPeriod==='day'?all.some(x=>x.key<dayKey(cutoff)):end>size;if(activityPeriod!=='best'){button(nav,'‹ 過去',false,()=>{if(canOlder){activityPage++;renderActivityChart();}});button(nav,'最近 ›',false,()=>{if(activityPage){activityPage--;renderActivityChart();}});nav.firstChild.disabled=!canOlder;nav.lastChild.disabled=!activityPage;}
   const colors=Object.fromEntries(data.activities.map(a=>[a.id,safeColor(a.color)])),names=Object.fromEntries(data.activities.map(a=>[a.id,a.name]));
-  api.render(root,items,{colors,names,period:activityPeriod,mode:activityMode,format:n=>format(n),onSelect:(item,id,n)=>{detail.replaceChildren(graphText('strong','',`${names[id]||id}：${format(n)}`));detail.hidden=false;}});
+  api.render(root,items,{colors,names,period:activityPeriod,mode:activityMode,format:n=>format(n)});
   for(const id of new Set(items.flatMap(x=>Object.keys(x.totals)))){const tag=graphText('span','',names[id]||id),dot=document.createElement('i');dot.style.backgroundColor=id==='堕落'?'#ff5656':colors[id]||'#64748b';tag.prepend(dot);legend.append(tag);}
   if(activityPeriod!=='best')summary.append(graphText('div','',`表示期間の合計：${format(items.reduce((a,b)=>a+b.total,0))}`));
   summary.hidden=activityPeriod==='best';
+  renderLocalHistoryDetail(days);
+}
+let localDetailPeriod='day',localDetailDate=null,localDetailCategory=null;
+const localDuration=ms=>`${Math.floor(Math.max(0,ms)/3600000)}時間${Math.floor(Math.max(0,ms)/60000)%60}分`;
+function localSegments(day,now){
+  const start=+dateFromKey(day.key),end=Math.min(now,midnightMs(day.key)),out=[];
+  const add=x=>{const a=Math.max(start,x.start),b=Math.min(end,x.end);if(b>a)out.push({...x,start:a,end:b});};
+  for(const x of [...(day.segments||[]),...(day.sleepSegments||[])])add(x);
+  if(!day.closed){if(day.sleepActive)add({...day.sleepActive,end:Math.min(now,wakeMs(day.key))});if(now>=wakeMs(day.key))add({id:day.activity,sub:day.activitySub,start:Math.max(day.activityStart,wakeMs(day.key)),end});}return out;
+}
+function renderLocalHistoryDetail(days){
+  const now=Date.now(),today=dayKey(new Date(now)),day=activeDay(),goal=$('history-goal'),target=day.goalMinutes*60000,actual=metrics(day,now).productive+sleepBonus(day,now);
+  const el=graphText, line=(a,b)=>{const r=el('div','friend-detail-line','');r.append(a,b);return r;}, track=(n,max,color)=>{const t=el('div','friend-detail-track',''),f=el('div','','');f.style.width=(max?Math.min(100,n/max*100):0)+'%';f.style.background=color;t.append(f);return t;};
+  goal.replaceChildren(el('strong','','本日の個人目標'),line(el('strong','friend-detail-total',localDuration(actual)+' / '+localDuration(target)),el('span',actual>=target?'friend-detail-live':'friend-detail-muted',actual>=target?'達成済み':'未達成')),track(target?actual:1,target||1,'#22c55e'),line(el('span','friend-detail-muted',target?'達成率 '+Math.floor(actual/target*100)+'%':'目標0分'),el('span','',actual>=target?'超過 '+localDuration(actual-target):'残り '+localDuration(target-actual))));
+  const tabs=$('history-detail-tabs'),nav=$('history-detail-date'),card=$('history-detail-card'),api=window.DarakuActivityChart;
+  const period=localDetailPeriod==='timeline'?'day':localDetailPeriod;
+  const key=api.periodKey(localDetailDate||today,period),current=api.periodKey(today,period);
+  const choose=v=>{if(v&&v<=today){localDetailDate=api.periodKey(v,period);localDetailCategory=null;renderActivityChart();}};
+  const button=(label,fn,active=false)=>{const b=el('button',active?'active':'',label);b.type='button';b.onclick=fn;return b;};
+  // Keep native date picker mounted during periodic refresh.
+  if(nav.contains(document.activeElement))return;
+  tabs.replaceChildren();for(const [k,label] of [['day','日別'],['week','週間'],['month','月間'],['timeline','一日の行動']])tabs.append(button(label,()=>{localDetailPeriod=k;localDetailDate=null;localDetailCategory=null;renderActivityChart();},k===localDetailPeriod));
+  const shift=n=>{const d=dateFromKey(key);if(period==='month')d.setMonth(d.getMonth()+n);else d.setDate(d.getDate()+n*(period==='week'?7:1));choose(dayKey(d));};
+  const left=button('‹',()=>shift(-1)),right=button('›',()=>shift(1));right.disabled=key>=current;left.setAttribute('aria-label','前の期間');right.setAttribute('aria-label','次の期間');
+  const wrap=el('div','history-date-wrap',''),input=document.createElement('input');input.type='date';input.value=key;input.max=today;input.setAttribute('aria-label','履歴の日付');input.onchange=()=>{input.blur();choose(input.value);};wrap.append(el('span','',key.replaceAll('-','/')+(period==='day'?'（'+'日月火水木金土'[dateFromKey(key).getDay()]+'）':'')),input);nav.replaceChildren(left,wrap,right);
+  const selected=days.filter(x=>api.periodKey(x.key,period)===key),totals=Object.create(null);for(const d of selected)for(const [id,n] of Object.entries(d.totals))totals[id]=(totals[id]||0)+n;
+  const records=data.days.filter(x=>api.periodKey(x.key,period)===key),segments=records.flatMap(d=>localSegments(d,now));
+  const color=id=>id==='堕落'?'#ef4444':safeColor(activityById(id)?.color),name=id=>activityById(id)?.name||id;
+  card.replaceChildren();
+  if(localDetailPeriod==='timeline'){
+    card.append(el('strong','','一日のタイムスケジュール'));const start=+dateFromKey(key),end=midnightMs(key),length=end-start,t=el('div','friend-timeline-track','');let cursor=start;
+    const part=(a,b,c)=>{if(b<=a)return;const x=el('div','','');x.style.flexBasis=(b-a)/length*100+'%';x.style.background=c;t.append(x);};
+    for(const x of segments.sort((a,b)=>a.start-b.start)){part(cursor,x.start,'#475569');part(Math.max(cursor,x.start),x.end,color(x.id));cursor=Math.max(cursor,x.end);}part(cursor,end,'#475569');card.append(t);const axis=el('div','friend-timeline-axis','');for(const h of [0,6,12,18,24])axis.append(el('span','',String(h)));card.append(axis);const legend=el('div','friend-timeline-legend','');for(const id of new Set([...segments.map(x=>x.id),'記録なし・未経過'])){const item=el('span','',name(id)),dot=el('i','','');dot.style.background=id==='記録なし・未経過'?'#475569':color(id);item.prepend(dot);legend.append(item);}card.append(legend);return;
+  }
+  const ids=[...new Set([...data.activities.map(a=>a.id),...Object.keys(totals)])].filter(id=>id!=='堕落'),total=ids.reduce((n,id)=>n+(totals[id]||0),0);card.append(el('small','friend-detail-muted','合計非堕落時間'),el('strong','friend-detail-total',selected.length?localDuration(total):'記録なし'));
+  if(!selected.length)return;
+  const row=(label,n,max,c,fn)=>{const r=fn?button('',fn):el('div','','');r.className='friend-detail-drill';const labelEl=el('span','',label+(fn?' ›':''));labelEl.style.color=c;r.append(line(labelEl,el('span','',localDuration(n))),track(n,max,c));card.append(r);};
+  if(localDetailCategory!==null){const id=localDetailCategory,subs=new Map();for(const x of segments.filter(x=>x.id===id)){const k=x.sub||'';subs.set(k,(subs.get(k)||0)+x.end-x.start);}const remainder=Math.max(0,(totals[id]||0)-[...subs.values()].reduce((a,b)=>a+b,0));if(remainder)subs.set('',(subs.get('')||0)+remainder);const back=button('‹ '+name(id)+'・戻る',()=>{localDetailCategory=null;renderActivityChart();});back.className='friend-detail-drill-back';card.append(back);const max=Math.max(0,...subs.values());for(const [k,n] of subs)row(k?(subName(id,k)||k):'小項目なし',n,max,color(id));if(!subs.size)card.append(el('small','friend-detail-muted','小項目の記録なし'));return;}
+  const max=Math.max(0,...Object.values(totals));for(const id of ids)row(name(id),totals[id]||0,max,color(id),()=>{localDetailCategory=id;renderActivityChart();});row('堕落',totals['堕落']||0,max,color('堕落'));
 }
 function svgNode(tag,attributes={}){
   const el=document.createElementNS(NS,tag);
@@ -1006,6 +1055,6 @@ window.darakuCloudBridge = Object.freeze({
   snapshot(){ return structuredClone(data); },
   advance(){ if(canEdit()) synchronize(); },
   validate(backup){ return structuredClone(validateBackup(backup)); },
-  fresh(config){ const now=Date.now(),key=dayKey(new Date(now)); const {wakeMinutes,goalMinutes,firstBudgetMinutes}=config; const wake=dateFromKey(key);wake.setHours(0,wakeMinutes,0,0); const max=Math.max(0,Math.floor((midnightMs(key)-Math.max(now,+wake))/60000)); if(firstBudgetMinutes>max)throw Error("初日の残り時間が変わりました。再設定してください。"); return {rankState:initialRankState(key),settings:{wakeMinutes,goalMinutes},activities:structuredClone(DEFAULT_ACTIVITIES),days:[{key,openingBank:0,activity:"堕落",activityStart:Math.max(now,+wake),wakeMinutes,goalMinutes,firstBudgetMinutes,totals:emptyTotals(),manualWithdrawn:0,transactions:[],closed:false,segments:[],sleepSegments:[],sleepActive:null}]}; },
+  fresh(config){ const now=Date.now(),key=dayKey(new Date(now)); const {wakeMinutes,goalMinutes,firstBudgetMinutes}=config; const wake=dateFromKey(key);wake.setHours(0,wakeMinutes,0,0); const max=Math.max(0,Math.floor((midnightMs(key)-Math.max(now,+wake))/60000)); if(now>+wake&&(!Number.isInteger(firstBudgetMinutes)||firstBudgetMinutes<0||firstBudgetMinutes>max))throw Error("初日の残り時間が変わりました。再設定してください。"); return {rankState:initialRankState(key),settings:{wakeMinutes,goalMinutes},activities:structuredClone(DEFAULT_ACTIVITIES),days:[{key,openingBank:0,activity:"堕落",activityStart:Math.max(now,+wake),wakeMinutes,goalMinutes,...(now>+wake&&Number.isInteger(firstBudgetMinutes)?{firstBudgetMinutes}:{}),totals:emptyTotals(),manualWithdrawn:0,transactions:[],closed:false,segments:[],sleepSegments:[],sleepActive:null}]}; },
   apply(backup){ const next=validateBackup(backup); const old=JSON.stringify(data); localStorage.setItem(KEY+"_before_cloud",old); localStorage.setItem(KEY,JSON.stringify(next)); data=structuredClone(next);  if($("settings-page").classList.contains("active")){const w=data.settings.wakeMinutes; $("wake-time").value=`${String(Math.floor(w/60)).padStart(2,"0")}:${String(w%60).padStart(2,"0")}`; $("goal-hours").value=Math.floor(data.settings.goalMinutes/60); $("goal-minutes").value=data.settings.goalMinutes%60; renderActivityEditor();} render(); }
 });

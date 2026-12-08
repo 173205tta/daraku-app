@@ -725,3 +725,11 @@ button {
 .activities .activity-cumulative[hidden]{display:block;visibility:hidden;height:14px;}
 
 .help-hidden-rank{background:#260d18;border:1px solid #84304a;text-align:center;color:#f6dce4;padding:16px}.help-hidden-rank>strong,.help-hidden-rank>small{display:block}.help-hidden-rank>small{color:#bca0ad}.help-hidden-rank>hr{border:0;border-top:1px solid #743047;margin:12px 0}.help-hidden-rank>p{margin:5px 0}.help-hidden-emblem img,.help-hidden-emblem svg{display:block;width:112px;height:112px;object-fit:contain;margin:0 auto 8px}
+
+#ob-special[hidden]{display:none!important}#ob-special{display:flex;flex-direction:column;gap:10px}.life-preview{display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid #475569;border-radius:12px;background:#101827}.life-line{display:flex;justify-content:space-between;gap:8px;font-size:14px}.life-line b{white-space:nowrap}.life-green{color:#4ade80}.life-bar{height:18px;border-radius:6px;background:#64748b;overflow:hidden}.life-bar span{display:block;height:100%;background:#22c55e}.life-preview .hint{margin:0}.life-preview #life-apply{color:#cbd5e1}
+
+#activity-chart-panel #history-goal{margin:12px 0;}
+#activity-chart-panel .history-date-wrap{position:relative;display:flex;align-items:center;justify-content:center;min-height:44px;white-space:nowrap;font-size:14px;}
+#activity-chart-panel .history-date-wrap input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
+#activity-chart-panel #history-detail-date{grid-template-columns:36px minmax(0,190px) 36px;}
+#activity-chart-panel #history-detail-card{margin-bottom:12px;}

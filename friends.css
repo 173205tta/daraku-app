@@ -62,7 +62,7 @@
   }
 }
 
-[data-fview="news"],[data-page="friends"]{position:relative}.news-unread{position:absolute;top:0;left:4px;color:#ff405c;font-size:14px;font-weight:800;line-height:1;z-index:2;pointer-events:none;background:none}.news-unread[hidden]{display:none!important}
+[data-fview="requests"],[data-fview="news"],[data-page="friends"]{position:relative}.news-unread{position:absolute;top:0;left:4px;color:#ff405c;font-size:14px;font-weight:800;line-height:1;z-index:2;pointer-events:none;background:none}.news-unread[hidden]{display:none!important}
 
 /* Tier-scaled emblems; keep text and row layout intact. */
 .friend-rank-emblem{flex:0 0 auto;min-width:72px;max-width:40%;}
@@ -216,3 +216,18 @@
 .crimson-frame-fx .crimson-inner-center {animation-delay:-5.5s;}
 .crimson-frame-fx .crimson-inner-right {animation-delay:-9.5s;}
 @keyframes crimson-inner-flash {0%,12%,15%,100%{opacity:0}13%{opacity:.85}14%{opacity:.35}}
+
+
+/* Rank-specific ranking bar colors and upper-tier emblem clearance. */
+#f-ranking .rank-card[data-rank-frame="7"] .friend-rank-emblem svg{right:78px;}
+#f-ranking .rank-card[data-rank-frame="8"] .hidden-ranking-emblem{right:90px;top:calc(50% + 6px);}
+#f-ranking .rank-card[data-rank-frame="0"]{--ranking-fill:#60758d;}
+#f-ranking .rank-card[data-rank-frame="1"]{--ranking-fill:#c17b43;}
+#f-ranking .rank-card[data-rank-frame="2"]{--ranking-fill:#dce6f2;}
+#f-ranking .rank-card[data-rank-frame="3"]{--ranking-fill:#f5c64b;}
+#f-ranking .rank-card[data-rank-frame="4"]{--ranking-fill:#20e6a0;}
+#f-ranking .rank-card[data-rank-frame="5"]{--ranking-fill:#67dfff;}
+#f-ranking .rank-card[data-rank-frame="6"]{--ranking-fill:#b477ff;}
+#f-ranking .rank-card[data-rank-frame="7"]{--ranking-fill:#ffe780;}
+#f-ranking .rank-card[data-rank-frame="8"]{--ranking-fill:#ff426d;}
+#f-ranking .rank-card[data-rank-frame] .rank-track div{background:var(--ranking-fill,var(--rank-color,#94a3b8));}
