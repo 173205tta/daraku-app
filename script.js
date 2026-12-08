@@ -178,11 +178,14 @@ function migrateRankFirstDay(){
  return true;
 }
 window.darakuRankState=()=>({...rankState()});
+window.darakuHiddenRankActive=()=>DarakuRank.hiddenActive(rankState(),dayKey(new Date()));
 function settleRank(day){
  const end=midnightMs(day.key);
  const ms=Math.max(0,Math.floor(metrics(day,end).productive+sleepBonus(day,end)));
  const frozen=data.days.some(d=>d.transactions.some(t=>t.label==="ランク凍結購入"&&t.freezeDate===day.key));
  data.rankState=DarakuRank.settleRecord(rankState(),day.key,ms,frozen);
+ // Settlement may revoke eligibility; past days cannot grant it.
+ data.rankState=DarakuRank.updateHidden(data.rankState,nextDay(day.key),0,false);
 }
 function synchronize(now=new Date()) {
   if(!canEdit())return;
@@ -217,6 +220,9 @@ function synchronize(now=new Date()) {
     day.activityStart=wake;
     changed=true;
   }
+  const previousRank=rankState();
+  const updatedRank=DarakuRank.updateHidden(previousRank,key,Math.max(0,Math.floor(metrics(day,+now).productive+sleepBonus(day,+now))));
+  if(updatedRank!==previousRank){data.rankState=updatedRank;changed=true;}
   if(changed) save();
 }
 // Stage 3: purchase ledger, separate from ordinary withdrawals.
@@ -596,12 +602,18 @@ function rankHelpDetails(section, heading){
       const row=document.createElement('div');row.className='help-rank-divisions';
       for(const r of g){const cell=document.createElement('div');cell.className='help-rank-division';const badge=document.createElement('div');badge.className='help-rank-emblem';badge.innerHTML=window.darakuRankEmblem(r.minRP);const label=document.createElement('span');label.textContent=r.minRP.toLocaleString('ja-JP')+' RP'+(g.length===1?'以上':'');cell.append(badge,label);row.append(cell);}
       card.append(row);section.append(card);}
+    const active=window.darakuRankPreviewRP?.()!=null?!!window.darakuRankPreviewHidden?.():window.darakuHiddenRankActive();
+    const secret=document.createElement('div');secret.className='help-rank-card help-hidden-rank';
+    const emblem=document.createElement('div');emblem.className='help-hidden-emblem';
+    if(active){const img=document.createElement('img');img.src='./hidden-rank-emblem.webp';img.alt='#・D・PTT';emblem.append(img);}else{emblem.innerHTML='<svg viewBox="0 0 100 100" aria-label="未解放"><circle cx="50" cy="50" r="46" fill="none" stroke="#a52b49" stroke-dasharray="4 4"/><circle cx="50" cy="50" r="40" fill="none" stroke="#6b2035" stroke-dasharray="2 3"/><path d="M50 12 L83 31 V69 L50 88 L17 69 V31 Z" fill="#200c16" stroke="#b43c58"/><text x="50" y="65" text-anchor="middle" fill="#ef7795" font-size="44" font-weight="bold">?</text></svg>';}
+    secret.append(emblem);for(const [tag,value] of [['strong',active?'#・D・PTT':'？？？？？？'],['small','HIDDEN RANK'],['hr',''],['strong','解放条件'],['p','エリュシオンに到達'],['p','1日の非堕落時間が16時間を超える'],['hr',''],['p','条件達成で7日間解放。'],['p','再達成で解放期間を7日間に更新。'],['hr',''],['strong','誕生秘話']]){const el=document.createElement(tag);el.textContent=value;secret.append(el);}section.append(secret);
+
   }else if(heading==='RPの獲得方法'){
     helpTable(section,['非堕落時間帯','1時間あたり'],[['0～3時間','+10 RP'],['3～5時間','+25 RP'],['5～8時間','+40 RP'],['8～12時間','+50 RP'],['12時間以降','+70 RP']]);
     helpTable(section,['非堕落時間','基本獲得RP'],[3,5,8,10,12,16].map(h=>[h+'時間','+'+DarakuRank.earnedRP(h*3600000)+' RP']));
   }else if(heading==='ランク参加コスト')helpTable(section,['ランク','Ⅲ','Ⅱ','Ⅰ'],groups.map(g=>[name(g),...g.map(r=>r.cost),...(g.length===1?['—','—']:[])]));
   else if(heading==='ランク目標時間')helpTable(section,['ランク','目標時間'],groups.map(g=>[name(g),duration(g[0].goalMinutes)]));
-  else if(heading==='連続達成ボーナス')helpTable(section,['連続達成日数','ボーナス'],[['1日目','0 RP'],['2～7日目','+10 RP'],['8～14日目','+20 RP'],['15日目以降','+30 RP']]);
+  else if(heading==='連続達成ボーナス')helpTable(section,['連続達成日数','ボーナス'],[['1日目','0 RP'],['2～7日目','+10 RP'],['8～14日目','+20 RP'],['15～29日目','+30 RP'],['30～59日目','+40 RP'],['60日目以降','+50 RP']]);
   else if(heading==='ランク凍結')helpTable(section,['ランク','1日あたりの凍結費用'],groups.map(g=>[name(g),duration(g[0].freezeMinutes)]));
 }
 

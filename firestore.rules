@@ -268,7 +268,8 @@ service cloud.firestore {
     function validPublicRank(r) {
       return r is map
         && r.keys().hasAll(['rp','peak','streak','frozen'])
-        && r.keys().hasOnly(['rp','peak','streak','frozen'])
+        && r.keys().hasOnly(['rp','peak','streak','frozen','hiddenSince','hiddenUntil'])
+        && (!r.keys().hasAny(['hiddenSince','hiddenUntil']) || (r.keys().hasAll(['hiddenSince','hiddenUntil']) && r.rp >= 5000 && validDateKey(r.hiddenSince) && validDateKey(r.hiddenUntil) && r.hiddenSince < r.hiddenUntil))
         && r.rp is int
         && r.rp >= 0
         && r.rp <= 9007199254740991

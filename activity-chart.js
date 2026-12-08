@@ -42,7 +42,8 @@
   function color(total,key,period,mode='productive'){
     if(mode==='daraku')return '#ff5656';
     const d=new Date(key+'T00:00:00'), divisor=period==='week'?7:period==='month'?new Date(d.getFullYear(),d.getMonth()+1,0).getDate():1;
-    const h=total/H/divisor;return ['#c0c7d2','#d4a72c','#34d399','#67d8fa','#b084f5','#ffe780','#ff5656'][[3,5,8,10,12,14].filter(x=>h>=x).length];
+    if(total>16*H*divisor)return '#ff5656';
+    const h=total/H/divisor;return ['#c0c7d2','#d4a72c','#34d399','#67d8fa','#b084f5','#ffe780'][[3,5,8,10,12].filter(x=>h>=x).length];
   }
   function best(days){return ['day','week','month'].flatMap(period=>{const items=aggregate(days,period);const top=items.reduce((a,b)=>!a||b.total>a.total?b:a,null);return top?[{...top,period}]:[];});}
   function render(root,items,{colors={},names={},format=n=>`${(n/H).toFixed(1)}h`,onSelect,period='day',mode='productive'}={}){

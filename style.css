@@ -723,3 +723,5 @@ button {
 .activities .activity.selected .activity-time{font-size:20px;font-weight:700;opacity:1;}
 .activities .activity-cumulative{font-size:11px;line-height:14px;opacity:.9;white-space:nowrap;flex-shrink:0;}
 .activities .activity-cumulative[hidden]{display:block;visibility:hidden;height:14px;}
+
+.help-hidden-rank{background:#260d18;border:1px solid #84304a;text-align:center;color:#f6dce4;padding:16px}.help-hidden-rank>strong,.help-hidden-rank>small{display:block}.help-hidden-rank>small{color:#bca0ad}.help-hidden-rank>hr{border:0;border-top:1px solid #743047;margin:12px 0}.help-hidden-rank>p{margin:5px 0}.help-hidden-emblem img,.help-hidden-emblem svg{display:block;width:112px;height:112px;object-fit:contain;margin:0 auto 8px}
