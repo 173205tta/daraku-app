@@ -334,7 +334,8 @@ service cloud.firestore {
       allow create, update: if friendOwn(u)
         && validDateKey(day)
         && request.resource.data.keys().hasAll(['total','categories','goalMinutes','updatedAt'])
-        && request.resource.data.keys().hasOnly(['total','categories','goalMinutes','updatedAt'])
+        && request.resource.data.keys().hasOnly(['total','categories','goalMinutes','updatedAt','parents'])
+        && (!('parents' in request.resource.data) || (request.resource.data.parents is list && request.resource.data.parents.size() <= 200))
         && validDuration(request.resource.data.total,86400000)
         && validCategories(request.resource.data.categories,request.resource.data.total)
         && request.resource.data.goalMinutes is int
@@ -396,6 +397,19 @@ service cloud.firestore {
     // その他のアクセスは禁止
     // ========================================
 
+    match /friendNoticeReadsV1/{u} {
+      allow get: if friendOwn(u);
+      function validNotice() {
+        return request.resource.data.keys().hasOnly(['lastRelease'])
+          && request.resource.data.lastRelease is int
+          && request.resource.data.lastRelease >= 0
+          && request.resource.data.lastRelease <= 100000;
+      }
+      allow create: if friendOwn(u) && validNotice();
+      allow update: if friendOwn(u) && validNotice()
+        && request.resource.data.lastRelease >= resource.data.lastRelease;
+      allow list, delete: if false;
+    }
     match /{document=**} {
       allow read, write: if false;
     }

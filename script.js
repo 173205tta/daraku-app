@@ -786,77 +786,22 @@ function renderTimelineRecords(segments,start,cap,day){
 $("timeline-date").addEventListener("change",()=>{$("history-list").hidden=true;$("history-list").replaceChildren();$("timeline-selection").textContent="";renderTimelineChart();});
 $("timeline-zoom").addEventListener("change",renderTimelineChart);
 $("range-edit").onclick=()=>{if(canEdit())renderHistory();};
+let activityMode='productive',activityPeriod='day',activityPage=0;
 function renderActivityChart(){
-  const root=$("activity-chart"),legend=$("activity-legend"),summary=$("activity-chart-summary"),detail=$("activity-chart-detail");
-  detail.hidden=true;
-  root.replaceChildren();legend.replaceChildren();summary.replaceChildren();
-  const days=chartDays();
-  if(!days.length){root.appendChild(graphText("p","chart-empty","活動記録はまだありません"));return;}
-  const groups=new Map();
-  const chartNow=Date.now();
-  days.forEach(d=>{
-    const key=groupKey(d.key,chartPeriod);
-    if(!groups.has(key))groups.set(key,{key,totals:{},subs:new Map()});
-    const t=groups.get(key).totals;
-    Object.entries(d.totals).forEach(([id,v])=>{t[id]=(t[id]||0)+v;});
-    const source=data.days.find(x=>x.key===d.key), subs=groups.get(key).subs;
-    const add=(seg)=>{if(!seg?.sub||seg.id==="堕落")return;const n=Math.max(0,Math.min(seg.end,chartNow)-seg.start);if(!n)return; if(!subs.has(seg.id))subs.set(seg.id,new Map());const m=subs.get(seg.id);m.set(seg.sub,(m.get(seg.sub)||0)+n);};
-    for(const seg of [...(source.segments||[]),...(source.sleepSegments||[]),historyLiveSegment(source,false,chartNow),historyLiveSegment(source,true,chartNow)])add(seg);
-
-  });
-  const items=Array.from(groups.values()).slice(chartPeriod==="day"?-7:chartPeriod==="week"?-8:-6);
-  const max=Math.max(1,...items.map(x=>Object.values(x.totals).reduce((a,b)=>a+b,0)));
-  const colors=new Map(data.activities.map(a=>[a.id,safeColor(a.color)]));
-  const names=new Map(data.activities.map(a=>[a.id,a.name]));
-  const ids=[...new Set([...data.activities.map(a=>a.id),...items.flatMap(x=>Object.keys(x.totals))])].filter(id=>id!=="堕落").concat("堕落");
-  items.forEach(item=>{
-    const col=graphText("div","chart-column","");
-    const total=Object.values(item.totals).reduce((a,b)=>a+b,0);
-    col.appendChild(graphText("span","bar-value",chartHours(total)+"h"));
-    const track=graphText("div","bar-track","");
-    ids.forEach(id=>{
-      const amount=item.totals[id]||0;
-      if(amount<=0)return;
-      const base=colors.get(id)||"#64748b";
-      const known=subItems(id), recorded=item.subs.get(id)||new Map();
-      const keys=[...new Set([...known.map(x=>x.id),...recorded.keys()])];
-      const shade=(index)=>{if(index<0)return base;const mix=index%2===0?0.18+0.12*(Math.floor(index/2)%5):-(0.18+0.12*(Math.floor(index/2)%5));const target=mix>0?255:0;return "#"+[1,3,5].map(i=>Math.round(parseInt(base.slice(i,i+2),16)*(1-Math.abs(mix))+target*Math.abs(mix)).toString(16).padStart(2,"0")).join("");};
-      let remaining=amount;
-      const parts=keys.map((key,i)=>{const n=Math.min(remaining,Math.max(0,recorded.get(key)||0));remaining-=n;return {name:subName(id,key)||"削除済みの小項目",n,color:shade(i)};}).filter(x=>x.n>0);
-      if(remaining>0)parts.push({name:"小項目なし",n:remaining,color:base});
-      const part=graphText("button","bar-part","");part.type="button";
-      part.style.height=`${amount/max*175}px`;part.style.backgroundColor=base;part.style.position="relative";part.style.display="flex";part.style.flexDirection="column";
-      for(const p of parts){const stripe=document.createElement("span");stripe.style.cssText=`display:block;width:100%;flex:0 0 ${p.n/amount*100}%;background:${p.color};pointer-events:none`;part.append(stripe);}
-      part.setAttribute("aria-label",`${item.key} ${names.get(id)||id}: ${format(amount)}`);
-      const selected=activityChartSelection?.key===item.key&&activityChartSelection?.id===id;
-      const showDetail=()=>{
-        const periodLabel=chartPeriod==="week"?item.key+"〜（週間）":item.key;
-        const value=graphText("strong","",`${names.get(id)||id}：${format(amount)}`);value.style.color=base;
-        detail.replaceChildren(graphText("span","",periodLabel),value);
-        if(id!=="堕落"&&(known.length||recorded.size))for(const p of parts){const line=graphText("div","",`${p.name}：${format(p.n)}`);const dot=document.createElement("i");dot.style.cssText=`display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px;background:${p.color}`;line.prepend(dot);detail.append(line);}
-        detail.hidden=false;
-      };
-      part.setAttribute("aria-pressed",String(selected));if(selected)showDetail();
-      part.addEventListener("click",()=>{activityChartSelection={key:item.key,id};root.querySelectorAll(".bar-part").forEach(b=>b.setAttribute("aria-pressed",String(b===part)));showDetail();});
-      track.appendChild(part);
-    });
-    col.appendChild(track);
-    const label=chartPeriod==="day"?item.key.slice(5).replace("-","/"):chartPeriod==="week"?item.key.slice(5).replace("-","/")+"〜":item.key.slice(2).replace("-","/");
-    col.appendChild(graphText("span","bar-label",label));root.appendChild(col);
-  });
-  ids.forEach(id=>{
-    if(!items.some(item=>(item.totals[id]||0)>0))return;
-    const tag=graphText("span","",names.get(id)||id),dot=document.createElement("i");
-    dot.style.backgroundColor=colors.get(id)||"#64748b";tag.prepend(dot);legend.appendChild(tag);
-  });
-  const all=items.reduce((acc,item)=>{
-    Object.entries(item.totals).forEach(([id,v])=>acc[id]=(acc[id]||0)+v);return acc;
-  },{});
-  const daraku=all["堕落"]||0,productive=Object.entries(all).filter(([id])=>id!=="堕落").reduce((s,[,v])=>s+v,0);
-  const total=daraku+productive;
-  [["表示期間の堕落時間",format(daraku)],["表示期間の非堕落時間",format(productive)],["非堕落の割合",total?`${(productive/total*100).toFixed(1)}%`:"—"]].forEach(([k,v])=>{
-    const row=document.createElement("div");row.append(graphText("span","",k),graphText("b","",v));summary.appendChild(row);
-  });
+  const root=$('activity-chart'),legend=$('activity-legend'),summary=$('activity-chart-summary'),detail=$('activity-chart-detail'),api=window.DarakuActivityChart;
+  detail.hidden=true;legend.replaceChildren();summary.replaceChildren();
+  const controls=$('activity-new-controls');controls.replaceChildren();
+  const button=(parent,label,active,fn)=>{const b=graphText('button','',label);b.type='button';b.classList.toggle('active',active);b.onclick=fn;parent.append(b);};
+  for(const [mode,label] of [['productive','非堕落'],['daraku','堕落']])button(controls,label,activityMode===mode,()=>{activityMode=mode;if(mode==='daraku'&&activityPeriod==='best')activityPeriod='day';activityPage=0;renderActivityChart();});
+  const tabs=$('activity-new-periods');tabs.replaceChildren();for(const [period,label] of [['day','日別'],['week','週間'],['month','月間'],['best','最高']])if(period!=='best'||activityMode==='productive')button(tabs,label,activityPeriod===period,()=>{activityPeriod=period;activityPage=0;renderActivityChart();});
+  const days=chartDays(),all=activityPeriod==='best'?api.best(days):api.aggregate(days,activityPeriod,activityMode),size=activityPeriod==='day'?7:6,end=Math.max(0,all.length-activityPage*size),items=activityPeriod==='best'?all:all.slice(Math.max(0,end-size),end);
+  if(activityPeriod==='day'){const d=new Date();d.setDate(d.getDate()-activityPage*7);items.splice(0,items.length,...api.dayWindow(all,dayKey(d)));}
+  const nav=$('activity-new-nav');nav.replaceChildren();const cutoff=new Date();cutoff.setDate(cutoff.getDate()-activityPage*7-6);const canOlder=activityPeriod==='day'?all.some(x=>x.key<dayKey(cutoff)):end>size;if(activityPeriod!=='best'){button(nav,'‹ 過去',false,()=>{if(canOlder){activityPage++;renderActivityChart();}});button(nav,'最近 ›',false,()=>{if(activityPage){activityPage--;renderActivityChart();}});nav.firstChild.disabled=!canOlder;nav.lastChild.disabled=!activityPage;}
+  const colors=Object.fromEntries(data.activities.map(a=>[a.id,safeColor(a.color)])),names=Object.fromEntries(data.activities.map(a=>[a.id,a.name]));
+  api.render(root,items,{colors,names,period:activityPeriod,mode:activityMode,format:n=>format(n),onSelect:(item,id,n)=>{detail.replaceChildren(graphText('strong','',`${names[id]||id}：${format(n)}`));detail.hidden=false;}});
+  for(const id of new Set(items.flatMap(x=>Object.keys(x.totals)))){const tag=graphText('span','',names[id]||id),dot=document.createElement('i');dot.style.backgroundColor=id==='堕落'?'#ff5656':colors[id]||'#64748b';tag.prepend(dot);legend.append(tag);}
+  if(activityPeriod!=='best')summary.append(graphText('div','',`表示期間の合計：${format(items.reduce((a,b)=>a+b.total,0))}`));
+  summary.hidden=activityPeriod==='best';
 }
 function svgNode(tag,attributes={}){
   const el=document.createElementNS(NS,tag);

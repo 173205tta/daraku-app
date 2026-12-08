@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="rank-ui.css">
   <script src="rank-engine.js" defer></script>
   <script src="rank-ui.js" defer></script>
+  <script src="activity-chart.js" defer></script>
   <script src="script.js" defer></script>
   <script type="module" src="sync-prod.js"></script>
   <script type="module" src="friends.js"></script>
@@ -67,14 +68,12 @@
         <button type="button" data-chart="bank">銀行残高</button>
       </div>
       <div id="activity-chart-panel">
-        <div class="chart-tabs period-tabs" role="group" aria-label="集計期間">
-          <button type="button" data-period="day" class="active">日別</button>
-          <button type="button" data-period="week">週間</button>
-          <button type="button" data-period="month">月間</button>
-        </div>
+        <div id="activity-new-controls" class="chart-tabs"></div>
+        <div id="activity-new-periods" class="chart-tabs period-tabs"></div>
+        <div id="activity-new-nav" class="chart-tabs period-tabs"></div>
         <div class="card chart-card">
           <h3>活動時間の内訳</h3>
-          <p class="hint">堕落時間と非堕落時間の比較（時間）</p>
+          <p class="hint">活動時間（時間）</p>
           <div id="activity-chart" class="chart-bars"></div>
           <div id="activity-chart-detail" class="activity-chart-detail" hidden aria-live="polite"></div>
           <div id="activity-legend" class="chart-legend"></div>
@@ -164,7 +163,7 @@
       </div></details>
       <p class="hint settings-note">今日の計測が始まっている場合は、記録を壊さないよう変更を翌日から適用します。</p>
     </section>
-    <section id="friends-page" class="page"><div class="friend-meta"><span>フレンド <span id="friend-badge"></span></span><p id="friend-status" role="status" class="hint"></p></div><div class="friend-tabs"><button data-fview="ranking">ランキング</button><button data-fview="list">一覧</button><button data-fview="requests">申請</button><button data-fview="news">お知らせ</button></div><section id="f-ranking"><div class="friend-tabs friend-period-tabs"><button type="button" data-period="today">日別</button><button type="button" data-period="week">週間</button><button type="button" data-period="month">月間</button><button type="button" data-period="rp">RP</button></div><div id="friend-ranking"></div></section><section id="f-list" hidden><div id="friend-list"></div></section><section id="f-requests" hidden><form id="friend-search" class="card settings-form"><label>フレンドID<input id="friend-query" required maxlength="32"></label><button class="save-settings">検索</button></form><div id="friend-found"></div><div id="friend-requests"></div></section><section id="f-news" hidden><div id="friend-news"></div></section></section>
+    <section id="friends-page" class="page"><div class="friend-meta"><span>フレンド <span id="friend-badge"></span></span><p id="friend-status" role="status" class="hint"></p></div><div class="friend-tabs"><button data-fview="ranking">ランキング</button><button data-fview="list">一覧</button><button data-fview="requests">申請</button><button data-fview="news"><span id="news-unread" class="news-unread" hidden></span>お知らせ</button></div><section id="f-ranking"><div class="friend-tabs friend-period-tabs"><button type="button" data-period="today">日別</button><button type="button" data-period="week">週間</button><button type="button" data-period="month">月間</button><button type="button" data-period="rp">RP</button></div><div id="friend-ranking"></div></section><section id="f-list" hidden><div id="friend-list"></div></section><section id="f-requests" hidden><form id="friend-search" class="card settings-form"><label>フレンドID<input id="friend-query" required maxlength="32"></label><button class="save-settings">検索</button></form><div id="friend-found"></div><div id="friend-requests"></div></section><section id="f-news" hidden><div id="friend-news"></div></section></section>
     <section id="rank-page" class="page">
 <div class="rank-hero" id="rank-hero"><div id="rank-emblem"></div><div id="rank-name" class="rank-name"></div><div id="rank-label" class="rank-muted"></div><div id="rank-rp" class="rank-rp"></div><div class="rank-bar"><span id="rank-progress"></span></div><div class="rank-row rank-muted"><span id="rank-min"></span><span id="rank-max"></span></div><p id="rank-next" class="rank-muted"></p></div>
 <div class="rank-panel"><div class="rank-row"><h3>本日のランク目標</h3><span id="rank-achieved"></span></div><div id="rank-goal" class="rank-goal"></div><div class="rank-bar" style="--rank-color:#22c55e"><span id="rank-goalbar"></span></div><div class="rank-row"><strong>🔥 <span id="rank-streak"></span></strong><span id="rank-bonus-top" class="rank-fire"></span></div></div>
@@ -173,7 +172,7 @@
 <button type="button" class="rank-freeze" id="rank-freeze-buy" disabled><span>❄</span><span><strong>ランク凍結</strong><small id="rank-freeze-cost"></small><small id="rank-freeze-status"></small><small id="rank-freeze-bank"></small></span></button>
 </section>
     <dialog id="page-help-dialog" class="rank-help" aria-labelledby="page-help-title"><div class="page-help-heading"><h3 id="page-help-title"></h3><button type="button" id="page-help-x" aria-label="閉じる">×</button></div><div id="page-help-content">説明は準備中です。</div><button type="button" id="page-help-close">閉じる</button></dialog>
-    <nav class="bottom-nav" aria-label="画面切り替え"><button class="nav-item active" data-page="home" type="button"><span class="nav-icon">⌂</span><span>ホーム</span></button><button class="nav-item" data-page="bank" type="button"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 10h18L12 3 3 10z M5 10v8 M10 10v8 M14 10v8 M19 10v8 M3 18h18 M2 21h20"/></svg></span><span>銀行</span></button><button class="nav-item" data-page="history" type="button"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 1 2.6 6.4 M3 5v7h7 M12 7v5l3 2"/></svg></span><span>履歴</span></button><button class="nav-item" data-page="friends" type="button"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M22 21v-2a4 4 0 0 0-3-3.9 M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/></svg></span><span>フレンド</span></button><button class="nav-item rank-nav" data-page="rank" type="button"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v6a5 5 0 0 1-10 0z M7 5H3v3a4 4 0 0 0 5 4 M17 5h4v3a4 4 0 0 1-5 4 M12 14v5 M7 21h10 M9 19h6"/></svg></span><span>ランク</span></button></nav>
+    <nav class="bottom-nav" aria-label="画面切り替え"><button class="nav-item active" data-page="home" type="button"><span class="nav-icon">⌂</span><span>ホーム</span></button><button class="nav-item" data-page="bank" type="button"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 10h18L12 3 3 10z M5 10v8 M10 10v8 M14 10v8 M19 10v8 M3 18h18 M2 21h20"/></svg></span><span>銀行</span></button><button class="nav-item" data-page="history" type="button"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 1 2.6 6.4 M3 5v7h7 M12 7v5l3 2"/></svg></span><span>履歴</span></button><button class="nav-item" data-page="friends" type="button"><span id="nav-news-unread" class="news-unread" hidden></span><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M22 21v-2a4 4 0 0 0-3-3.9 M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/></svg></span><span>フレンド</span></button><button class="nav-item rank-nav" data-page="rank" type="button"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v6a5 5 0 0 1-10 0z M7 5H3v3a4 4 0 0 0 5 4 M17 5h4v3a4 4 0 0 1-5 4 M12 14v5 M7 21h10 M9 19h6"/></svg></span><span>ランク</span></button></nav>
   </main>
 </body>
 </html>
