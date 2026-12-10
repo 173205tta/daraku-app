@@ -1,4 +1,3 @@
-
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -125,7 +124,8 @@ service cloud.firestore {
         );
 
       allow create, update: if friendOwn(u)
-        && request.resource.data.keys().hasOnly(['friendId','name','public','subPublic','timelinePublic'])
+        && request.resource.data.keys().hasOnly(['friendId','name','public','subPublic','timelinePublic','directoryPublic'])
+        && (!('directoryPublic' in request.resource.data) || request.resource.data.directoryPublic is bool)
         && (!request.resource.data.keys().hasAny(['subPublic']) || request.resource.data.subPublic is bool)
         && (!request.resource.data.keys().hasAny(['timelinePublic']) || request.resource.data.timelinePublic is bool)
         && request.resource.data.friendId is string
@@ -355,7 +355,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['total','categories','updatedAt'])
         && validDuration(request.resource.data.total,86400000)
         && request.resource.data.categories is list
-        && request.resource.data.categories.size() <= 5
+        && request.resource.data.categories.size() <= 7
         && request.resource.data.updatedAt == request.time;
       allow delete: if false;
     }
@@ -409,6 +409,75 @@ service cloud.firestore {
       allow create: if friendOwn(u) && validNotice();
       allow update: if friendOwn(u) && validNotice()
         && request.resource.data.lastRelease >= resource.data.lastRelease;
+      allow list, delete: if false;
+    }
+    function commentVisible(u) {
+      let path = /databases/$(database)/documents/friendCommentAudienceV1/$(u);
+      return isFriend(u) && (!exists(path) || !(request.auth.uid in get(path).data.ids));
+    }
+    match /friendCommentsV1/{u} {
+      allow get: if friendOwn(u) || commentVisible(u);
+      function currentSlot(d) {
+        return d.slot is int
+          && d.slot * 3600000 <= request.time.toMillis()
+          && request.time.toMillis() < (d.slot - d.slot % 3 + 3) * 3600000;
+      }
+      function validComment() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['text','slot','createdAt','likes','total'])
+          && d.text is string && d.text.size() > 0 && d.text.size() <= 30
+          && d.slot % 3 == 0 && currentSlot(d) && d.createdAt == request.time
+          && d.likes is map && d.likes.size() == 0 && d.total is int;
+      }
+      function validLike() {
+        let d = request.resource.data;
+        let old = resource.data;
+        let before = old.get('likes', {});
+        let actor = request.auth.uid;
+        return currentSlot(old) && d.diff(old).affectedKeys().hasOnly(['likes','total'])
+          && d.likes is map && d.likes.diff(before).affectedKeys().hasOnly([actor])
+          && d.total is int && d.total >= 0
+          && getAfter(/databases/$(database)/documents/friendLikeTotalsV1/$(u)).data.total == d.total
+          && ((!(actor in before) && d.likes.get(actor,false) == true && d.total == old.get('total',0)+1)
+          || (before.get(actor,false) == true && !(actor in d.likes) && d.total == old.get('total',0)-1));
+      }
+      allow create: if friendOwn(u) && validComment() && request.resource.data.total == 0;
+      allow update: if (friendOwn(u) && validComment()
+        && request.resource.data.slot > resource.data.slot
+        && request.resource.data.total == resource.data.get('total',0))
+        || (friendSigned() && !friendOwn(u) && commentVisible(u) && validLike());
+      allow list, delete: if false;
+    }
+    // Public aggregate is independent of comment audience. All like changes are atomic.
+    match /friendLikeTotalsV1/{u} {
+      allow get: if friendOwn(u) || isFriend(u);
+      function commentPath() { return /databases/$(database)/documents/friendCommentsV1/$(u); }
+      function validTotal() {
+        return request.resource.data.keys().hasOnly(['total'])
+          && request.resource.data.total is int && request.resource.data.total >= 0;
+      }
+      function linkedLike() {
+        let p = commentPath();
+        return commentVisible(u) && exists(p)
+          && getAfter(p).data.total == request.resource.data.total
+          && getAfter(p).data.total != get(p).data.get('total',0);
+      }
+      allow create: if validTotal() && ((friendOwn(u)
+        && request.resource.data.total == (exists(commentPath()) ? get(commentPath()).data.get('total',0) : 0))
+        || linkedLike());
+      allow update: if validTotal() && linkedLike()
+        && resource.data.total == get(commentPath()).data.get('total',0);
+      allow list, delete: if false;
+    }
+    match /friendCommentAudienceV1/{u} {
+      allow get: if friendOwn(u);
+      allow create, update: if friendOwn(u) && request.resource.data.keys().hasOnly(['ids'])
+        && request.resource.data.ids is list && request.resource.data.ids.size() <= 500;
+      allow list, delete: if false;
+    }
+    match /friendDirectoryV1/{u} {
+      allow get: if friendOwn(u) || (isFriend(u) && get(/databases/$(database)/documents/friendProfilesV1/$(u)).data.get('directoryPublic',true) == true);
+      allow create, update: if friendOwn(u) && request.resource.data.keys().hasOnly(['entries']) && request.resource.data.entries is list && request.resource.data.entries.size() <= 50;
       allow list, delete: if false;
     }
     match /{document=**} {

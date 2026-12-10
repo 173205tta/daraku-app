@@ -231,3 +231,36 @@
 #f-ranking .rank-card[data-rank-frame="7"]{--ranking-fill:#ffe780;}
 #f-ranking .rank-card[data-rank-frame="8"]{--ranking-fill:#ff426d;}
 #f-ranking .rank-card[data-rank-frame] .rank-track div{background:var(--ranking-fill,var(--rank-color,#94a3b8));}
+
+/* Comments are separate flex siblings, never overlay rank decorations. */
+.rank-comment-wrap{display:flex;flex-direction:column;align-items:flex-end;min-width:0;margin:6px 8px 0;gap:4px;}
+.rank-comment-bubble{position:relative;background:#354151;color:#f1f5f9;border-radius:14px;padding:9px 13px;max-width:90%;overflow-wrap:anywhere;white-space:pre-wrap;}
+.rank-comment-bubble::after{content:'';position:absolute;left:12px;bottom:-7px;border-top:8px solid #354151;border-right:9px solid transparent;}
+.rank-comment-wrap[data-comment-frame="6"],.rank-comment-wrap[data-comment-frame="7"],.rank-comment-wrap[data-comment-frame="8"]{margin-bottom:0;}
+#friend-ranking > .rank-comment-wrap[data-comment-frame="6"] + .rank-card,
+#friend-ranking > .rank-comment-wrap[data-comment-frame="7"] + .rank-card{margin-top:calc(7px + var(--out,0px));}
+#friend-ranking > .rank-comment-wrap[data-comment-frame="8"] + .rank-card{margin-top:24px;}
+.rank-comment-form{display:flex;gap:6px;width:100%;}.rank-comment-form input{flex:1;min-width:0;}.rank-comment-form button{flex:none;}.rank-comment-hint{color:#aab6c5;font-size:11px;}
+
+/* Composer integrated into personal ranking summary. */
+.rank-comment-composer{border-top:1px solid #ffffff20;margin-top:8px;padding-top:12px;display:grid;gap:8px;min-width:0;}
+.rank-comment-composer .rank-comment-label{font-weight:600;color:#a7c5c0;}
+.rank-comment-composer .rank-comment-form{align-items:stretch;gap:8px;}
+.rank-comment-composer input{box-sizing:border-box;background:#14252e;color:#f1f5f9;border:1px solid #41605f;border-radius:10px;padding:10px 12px;font:inherit;font-size:16px;outline:none;}
+.rank-comment-composer input::placeholder{color:#91a5af;}
+.rank-comment-composer input:focus{border-color:#6ee7b7;}
+.rank-comment-composer button{background:#115e59;color:#d1fae5;border:1px solid #38867a;border-radius:10px;padding:8px 13px;font:inherit;font-weight:600;}
+.rank-comment-composer .rank-comment-hint{text-align:right;font-size:11px;}
+
+/* Match low-tier bubble clearance to decorated tiers. */
+#friend-ranking > .rank-comment-wrap:is([data-comment-frame="0"],[data-comment-frame="1"],[data-comment-frame="2"],[data-comment-frame="3"]) + .rank-card {margin-top:calc(15px + var(--out,0px));}
+.rank-like-bubble{display:flex;align-items:center;gap:12px;text-align:left;font:inherit;border:0;cursor:pointer;min-width:0;}
+.rank-comment-text{min-width:0;overflow-wrap:anywhere;}
+.rank-like-count{flex:none;color:#b6c2d1;font-size:13px;white-space:nowrap;}
+.rank-like-count.liked,.rank-social-total{color:#ff6585;}
+.rank-social-profile{display:grid;gap:10px;text-align:center;}
+.rank-mute-toggle{background:#182431;color:#dce6f2;border:1px solid #ffffff35;border-radius:10px;padding:10px;font:inherit;}
+
+.rank-mute-toggle{font-size:12px;padding:7px 10px;}
+
+.rank-social-profile{display:grid;justify-items:center;gap:6px;width:100%;padding:0;background:none;border:0;font-size:13px}.rank-social-line{display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap}.rank-social-total{font-size:13px;font-weight:500}.rank-directory-toggle,.rank-social-profile .rank-mute-toggle{background:none;border:0;color:#cbd5e1;font-size:12px;padding:4px 2px;cursor:pointer}.rank-directory-panel{width:100%;box-sizing:border-box;text-align:left}.rank-directory-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #ffffff20}.rank-directory-emblem{width:32px;flex:none}.rank-directory-emblem svg{width:32px;height:38px}.rank-directory-info{display:grid;flex:1;min-width:0;overflow-wrap:anywhere}.rank-directory-row .friend-action{font-size:12px;padding:5px 8px}.friend-directory-setting{display:flex;align-items:center;gap:8px;font-size:14px}

@@ -1,5 +1,5 @@
 // Ver.2.2: install updates in the background, activate only after user approval.
-const CACHE = 'daraku-shell-v421-release-notice-1';
+const CACHE = 'daraku-shell-v43-release-1';
 const CORE = ['./', './index.html', './style.css', './script.js', './activity-chart.js', './sync-prod.js', './friends.js', './friends.css', './rank-engine.js', './rank-ui.js', './hidden-rank-aura.js', './hidden-rank-emblem.webp', './rank-ui.css', './firebase-prod.js', './firebase-config-prod.js'];
 const OPTIONAL = ['./manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', event => {
