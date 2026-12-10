@@ -386,7 +386,9 @@ service cloud.firestore {
         );
 
       allow create, update: if friendOwn(u)
-        && request.resource.data.keys().hasOnly(['activity','start','updatedAt'])
+        && request.resource.data.keys().hasOnly(['activity','start','updatedAt','category','color'])
+        && (!('category' in request.resource.data) || (request.resource.data.category is string && request.resource.data.category.size() <= 120))
+        && (!('color' in request.resource.data) || (request.resource.data.color is string && (request.resource.data.color == '' || request.resource.data.color.matches('^#[0-9a-fA-F]{6}$'))))
         && request.resource.data.activity is string
         && request.resource.data.start is number
         && request.resource.data.start >= 0

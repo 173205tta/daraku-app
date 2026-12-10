@@ -276,3 +276,5 @@
 #f-ranking .friend-period-tabs>button.rank-comment-toggle[aria-pressed=true]{color:#6ee7b7;}
 #f-ranking .friend-period-tabs>button[data-period]{min-width:0;padding:0 clamp(5px,2vw,12px);}
 .rank-comment-edit-hidden{margin-top:12px;padding:10px;border:1px solid #41605f;border-radius:10px;background:#19343b;color:#d1fae5;}
+
+.rank-value-line{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 8px;min-width:0}.rank-value-line>span{white-space:nowrap}.rank-activity{font-size:11px;font-weight:600;min-width:0;overflow-wrap:anywhere;line-height:1.3}
