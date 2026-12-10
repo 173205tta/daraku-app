@@ -264,3 +264,15 @@
 .rank-mute-toggle{font-size:12px;padding:7px 10px;}
 
 .rank-social-profile{display:grid;justify-items:center;gap:6px;width:100%;padding:0;background:none;border:0;font-size:13px}.rank-social-line{display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap}.rank-social-total{font-size:13px;font-weight:500}.rank-directory-toggle,.rank-social-profile .rank-mute-toggle{background:none;border:0;color:#cbd5e1;font-size:12px;padding:4px 2px;cursor:pointer}.rank-directory-panel{width:100%;box-sizing:border-box;text-align:left}.rank-directory-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #ffffff20}.rank-directory-emblem{width:32px;flex:none}.rank-directory-emblem svg{width:32px;height:38px}.rank-directory-info{display:grid;flex:1;min-width:0;overflow-wrap:anywhere}.rank-directory-row .friend-action{font-size:12px;padding:5px 8px}.friend-directory-setting{display:flex;align-items:center;gap:8px;font-size:14px}
+
+#friend-ranking > .rank-comment-composer { margin-top:24px; padding:14px; border:1px solid #41605f; border-radius:12px; background:#19343b; }
+
+.rank-comment-composer .rank-comment-form.rank-comment-editing{flex-direction:column;}
+.rank-comment-actions{display:flex;gap:8px;width:100%;}
+.rank-comment-actions button{flex:1;min-width:0;}
+.rank-comment-actions .rank-comment-delete{color:#ff8b98;border-color:#a64b59;}
+
+#f-ranking .friend-period-tabs>button.rank-comment-toggle{margin-left:auto;min-width:0;padding:0 7px;font-size:11px;white-space:nowrap;border:1px solid #465568;border-radius:8px;background:#253244;color:#9ca3af;}
+#f-ranking .friend-period-tabs>button.rank-comment-toggle[aria-pressed=true]{color:#6ee7b7;}
+#f-ranking .friend-period-tabs>button[data-period]{min-width:0;padding:0 clamp(5px,2vw,12px);}
+.rank-comment-edit-hidden{margin-top:12px;padding:10px;border:1px solid #41605f;border-radius:10px;background:#19343b;color:#d1fae5;}
